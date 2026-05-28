@@ -1,15 +1,12 @@
 Welcome to the skLambda wiki!
 
-# Getting Started
-Basic setup and your first lambda.
-
-## Lambdas
+# Lambdas
 How to create lambdas, use arguments, and return values.
 
-## Listeners
+# Listeners
 How temporary listeners work.
 
-## Examples
+# Examples
 Practical examples such as shields, challenges, chat listeners, and higher-order lambdas.
 
 # Status
