@@ -1,12 +1,19 @@
-Welcome to the skLambda wiki!
+Welcome to the **skLambda** wiki.
 
-# Lambdas
-How to create lambdas, use arguments, and return values.
+skLambda adds lambda-style functions and flexible listeners to Skript.
 
-# Listeners
-How temporary listeners work.
+## Documentation
 
-# Examples
+- [Getting Started](Getting-Started)
+- [Lambdas](Lambdas)
+- [Calling and Running Lambdas](Calling-and-Running-Lambdas)
+- [Listeners](Listeners)
+- [Countdowns and Triggers](Countdowns-and-Triggers)
+- [Registering and Unregistering Listeners](Registering-and-Unregistering-Listeners)
+- [Modifying Active Listeners](Modifying-Active-Listeners)
+- [Examples](Examples)
+- [Common Errors](Common-Errors)
 
-# Status
-skLambda is still in development. Syntax and behavior may change.
+## About
+
+This addon is experimental and mainly made for fun.
