@@ -10,4 +10,4 @@ skLambda adds lambda-style functions and flexible listeners to Skript.
 
 ## About
 
-This addon is experimental and mainly made for fun.
+This addon is experimental.
