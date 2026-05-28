@@ -1,7 +1,5 @@
 Welcome to the **skLambda** wiki.
 
-skLambda adds lambda-style functions and flexible listeners to Skript.
-
 ## Documentation
 
 - [Lambdas](Lambdas)
