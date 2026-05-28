@@ -1,28 +1,28 @@
 Welcome to the skLambda wiki!
 
-### Getting Started
+# Getting Started
 Basic setup and your first lambda.
 
-### Lambdas
+## Lambdas
 How to create lambdas, use arguments, and return values.
 
-### Running Lambdas
+## Running Lambdas
 Difference between `call lambda` and `run lambda`.
 
-### Listeners
+## Listeners
 How temporary listeners work.
 
-### Countdown and Triggers
+## Countdown and Triggers
 How to use `countdown`, `triggers`, `remaining countdown`, and `remaining triggers`.
 
-### Registering Listeners
+## Registering Listeners
 How to store, register, and unregister listeners.
 
-### Modifying Listeners
+## Modifying Listeners
 How to change active listeners while they are running.
 
-### Examples
+## Examples
 Practical examples such as shields, challenges, chat listeners, and higher-order lambdas.
 
-## Status
+# Status
 skLambda is still in development. Syntax and behavior may change.
