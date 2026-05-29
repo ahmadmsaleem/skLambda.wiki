@@ -1,6 +1,6 @@
 # Examples
 
-Real, runnable examples that mix the features from [Lambdas](Lambdas) and [Listeners](Listeners).
+Real, runnable examples that mix the features from [Lambdas](Lambdas), [Predicates](Predicates) and [Listeners](Listeners).
 
 Each example is one command you can paste into a `.sk` file and try in-game.
 
@@ -166,4 +166,104 @@ What this shows:
 - `pause` and `resume` on a saved listener.
 - The countdown is **frozen** during pause, so the break doesn't eat into the time limit.
 - Checking `is registered` before resuming, in case the player ended things another way.
+
+## 6. Admin check with predicates
+
+A player counts as admin only if they pass **every** check in the list.
+
+```applescript
+command /adminsetup:
+    trigger:
+        clear {is-admin::*}
+        add lambda (p: player): {_p} is op to {is-admin::*}
+        add lambda (p: player): name of {_p} is "eult" to {is-admin::*}
+        send "admin checks ready" to sender
+
+command /admincheck:
+    trigger:
+        if {is-admin::*} passes for player:        # true only if every check passes
+            send "welcome, admin" to player
+        if {is-admin::*} doesn't pass for player:  # true if any check fails
+            send "not quite admin" to player
+```
+
+What this shows:
+
+- Inline predicates stored in a list.
+- `passes for` to test all of them at once.
+- `doesn't pass` for the opposite check.
+
+## 7. Predicate as a listener filter
+
+Make a predicate once, then reuse it as the `where` filter.
+
+```applescript
+command /stonewatch:
+    trigger:
+        set {is-stone} to lambda (b: block): {_b} is stone
+        send "break some stone..." to player
+        listen for block break where {is-stone} passes for event-block:
+            triggers: 5
+            on trigger:
+                send "stone! (%remaining triggers% to go)" to event-player
+            on completion:
+                send "nice, 5 stone broken" to event-player
+```
+
+What this shows:
+
+- A predicate used inside `where`.
+- The same idea works for any event with any value you can test.
+
+## 8. Wrap a function in a lambda
+
+Turn an existing function into a lambda you can store and pass around.
+
+```applescript
+function double(amount: number) :: number:
+    return {_amount} * 2
+
+command /functionlambda:
+    trigger:
+        set {_reward} to function lambda "double"
+        set {_x} to call lambda {_reward} with 5
+        send "double(5) = %{_x}%" to player
+```
+
+What this shows:
+
+- `function lambda "name"` to reuse a function as a lambda.
+- After that, it behaves like any other lambda.
+
+## 9. Cleaning up listeners
+
+Spawn a couple of watchers, then stop them in bulk. Use `/sklambda listeners` to see what's alive.
+
+```applescript
+command /spawnwatchers:
+    trigger:
+        listen for block break:
+            on trigger:
+                send "block broken" to player
+        listen for chat:
+            on trigger:
+                send "chat seen" to player
+        send "two watchers running — try /sklambda listeners" to player
+
+command /undolast:
+    trigger:
+        unregister the last created listener
+        send "stopped the last watcher" to sender
+
+command /listenerpanic:
+    trigger:
+        unregister all listeners     # stops EVERY listener on the server
+        send "all listeners cleared" to sender
+```
+
+What this shows:
+
+- `unregister the last created listener` to undo just the most recent one.
+- `unregister all listeners` to clear everything (server-wide — use with care).
+- `/sklambda listeners` to inspect what's still running. See [Configuration](Configuration).
 
