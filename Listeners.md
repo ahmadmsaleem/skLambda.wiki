@@ -157,6 +157,21 @@ register {chat_log}
 - `register {var}` — start listening.
 - `unregister {var}` — stop listening.
 
+If your script uses Skript's experimental `using type hints`, the saved variable is remembered as holding a listener, so Skript can warn you when you use it the wrong way. See [Type hints](Lambdas#type-hints).
+
+## Stopping many listeners at once
+
+Sometimes you want to clean up without tracking each listener in its own variable.
+
+```applescript
+unregister the last created listener   # stop the most recent one
+unregister all listeners               # stop EVERY active listener
+```
+
+Be careful with `unregister all listeners`: it stops every listener on the **whole server**, from every script — not just yours. Neither of these fires `on completion` or `on timeout`; they just stop.
+
+To see what's currently running, use the [`/sklambda listeners`](Configuration#the-sklambda-command) command.
+
 ## Pausing and resuming
 
 You can pause a listener. While paused:
