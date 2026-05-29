@@ -6,6 +6,3 @@ Welcome to the **skLambda** wiki.
 - [Listeners](Listeners)
 - [Examples](Examples)
 
-## About
-
-This addon is experimental.
