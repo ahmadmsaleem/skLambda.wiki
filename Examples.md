@@ -1,6 +1,6 @@
 # Examples
 
-Real, runnable examples that mix the features from [Lambdas](Lambdas), [Predicates](Predicates) and [Listeners](Listeners).
+Real, runnable examples that mix the features from [Lambdas](Lambdas), [Predicates](Predicates), [List operations](List-operations) and [Listeners](Listeners).
 
 Each example is one command you can paste into a `.sk` file and try in-game.
 
@@ -266,4 +266,224 @@ What this shows:
 - `unregister the last created listener` to undo just the most recent one.
 - `unregister all listeners` to clear everything (server-wide — use with care).
 - `/sklambda listeners` to inspect what's still running. See [Configuration](Configuration).
+
+## 10. Owner-scoped watchers
+
+Give each player their own watchers with `owner:`. They clean up on their own when the player leaves — or drop just one player's with `owned by`.
+
+```applescript
+command /watchme:
+    trigger:
+        set {_p} to sender
+        send "watching your blocks & chat — these auto-clean when you leave." to {_p}
+        listen for block break:
+            owner: {_p}                  # auto-unregisters when {_p} disconnects
+            where:
+                event-player is {_p}
+            on trigger:
+                send "you broke %event-block%" to {_p}
+        listen for chat:
+            owner: {_p}
+            where:
+                player is {_p}
+            on trigger:
+                send "you said: %message%" to {_p}
+
+command /stopwatching:
+    trigger:
+        set {_p} to sender
+        unregister all listeners owned by {_p}   # only this player's, others keep running
+        send "stopped watching you" to {_p}
+```
+
+What this shows:
+
+- `owner:` to tie a listener to a player, so it ends itself when they leave.
+- `unregister all listeners owned by {_p}` to clean up one owner's listeners only.
+
+## 11. Guaranteed cleanup with `on end`
+
+`on end:` runs however the listener stops, so cleanup lives in exactly one place. `end reason` tells you why it ended.
+
+```applescript
+command /session:
+    trigger:
+        set {_p} to sender
+        set {session::%{_p}%} to true
+        send "session started: break 5 blocks in 20s. /endsession to stop early." to {_p}
+        set {watch::%{_p}%} to listener for block break where player is {_p}:
+            countdown: 20 seconds
+            triggers: 5
+            on trigger:
+                send "%remaining triggers% blocks left" to {_p}
+            on completion:
+                send "all 5 broken!" to {_p}
+            on timeout:
+                send "ran out of time" to {_p}
+            on end:                          # runs no matter how it ended
+                delete {session::%{_p}%}     # single cleanup path
+                if end reason is completion:
+                    send "session ended — you won" to {_p}
+                else if end reason is timeout:
+                    send "session ended — timed out" to {_p}
+                else:
+                    send "session ended — %end reason%" to {_p}
+        register {watch::%{_p}%}
+
+command /endsession:
+    trigger:
+        set {_p} to sender
+        if {watch::%{_p}%} is registered:
+            unregister {watch::%{_p}%}       # on end fires with end reason = unregistered
+        send "stopped your session" to {_p}
+```
+
+What this shows:
+
+- `on end:` as a single teardown path, however the listener stops.
+- `end reason` to branch on why it ended (completion, timeout, or unregistered).
+
+## 12. `always()` and `never()`
+
+Constant predicates that ignore their input. Swap one for the other to flip a gate, or use them as list filters.
+
+```applescript
+command /gatecheck:
+    trigger:
+        set {_p} to sender
+        set {_gate} to always()          # swap to never() to close the gate for everyone
+        if {_gate} passes for {_p}:
+            send "gate open" to {_p}
+        else:
+            send "gate closed" to {_p}
+
+        set {_kept::*} to all players filtered where always() passes    # keeps everyone
+        set {_dropped::*} to all players filtered where never() passes  # keeps no one
+        send "always() kept %size of {_kept::*}%, never() kept %size of {_dropped::*}%" to {_p}
+```
+
+What this shows:
+
+- `always()` / `never()` as drop-in predicates anywhere a predicate is expected.
+- A feature flag you flip by swapping a single line.
+
+## 13. List operations
+
+Map, filter, reduce, sort, count, and first — let the addon do the looping.
+
+```applescript
+command /listops:
+    trigger:
+        set {_p} to sender
+        set {_nums::*} to 3, 5, 2, and 8
+
+        # map: transform every element
+        set {_double} to lambda (n: number) -> number:
+            return {_n} * 2
+        set {_doubled::*} to {_nums::*} mapped with {_double}
+        send "doubled: %{_doubled::*}%" to {_p}               # 6, 10, 4, 16
+
+        # filter: keep only matching elements
+        set {_big} to lambda (n: number): {_n} > 3
+        set {_kept::*} to {_nums::*} filtered where {_big} passes
+        send "over 3: %{_kept::*}%" to {_p}                   # 5, 8
+
+        # reduce: fold the whole list to one value
+        set {_add} to lambda (a: number, b: number) -> number:
+            return {_a} + {_b}
+        set {_total} to {_nums::*} reduced with {_add}
+        send "sum = %{_total}%" to {_p}                       # 18
+
+        # count / first: same predicate, just the tally or the first hit
+        send "%count of {_nums::*} where {_big} passes% numbers over 3" to {_p}
+        send "first over 3: %first element of {_nums::*} where {_big} passes%" to {_p}
+
+        # sort: order a list by a key the lambda pulls out of each element
+        set {_score} to lambda (pl: player) -> number:
+            return {_pl}'s level
+        set {_ranked::*} to all players sorted by {_score}    # lowest level first
+        send "ranked by level: %{_ranked::*}%" to {_p}
+```
+
+What this shows:
+
+- One stored lambda or predicate, applied across a whole list.
+- `mapped with` / `reduced with` / `sorted by` take value lambdas; `filtered where` / `count of ... where` / `first of ... where` take predicates. See [List operations](List-operations).
+
+## 14. Live display with `every` and `cooldown`
+
+`every` refreshes a display on a timer while the listener runs. `cooldown` ignores rapid repeats so they don't count.
+
+```applescript
+command /shieldbar:
+    trigger:
+        set {_p} to sender
+        send "shield up: survive 30s or block 5 hits. rapid hits are debounced to 1/sec." to {_p}
+        listen for damage where victim is {_p}:
+            countdown: 30 seconds
+            triggers: 5
+            cooldown: 1 second                 # at most one counted hit per second
+            on trigger:
+                cancel event
+                send "blocked! (%remaining triggers% hits left)" to {_p}
+            every 1 second:                    # live action-bar readout
+                send action bar "shield %remaining countdown% | %remaining triggers% hits left" to {_p}
+            on completion:
+                send "shield shattered — took 5 hits" to {_p}
+            on timeout:
+                send "shield held for the full 30s" to {_p}
+            on end:
+                send action bar "" to {_p}     # clear the bar however it ended
+```
+
+What this shows:
+
+- `every 1 second:` for a live display that pauses and stops with the listener.
+- `cooldown:` to debounce rapid events — they don't fire `on trigger` and don't count toward `triggers`.
+- `on end:` to clear the display however the listener stopped.
+
+## 15. Freezable sprint with `on pause` / `on resume`
+
+A timed mining sprint a staff member can freeze for a break. The countdown and the live display both hold while paused, so the break doesn't eat into the clock.
+
+```applescript
+command /sprint:
+    trigger:
+        set {_p} to sender
+        send "mine 15 blocks in 60s — staff can /freeze you for a break." to {_p}
+        set {sprint::%{_p}%} to listener for block break where player is {_p}:
+            countdown: 60 seconds
+            triggers: 15
+            every 1 second:                       # live readout while running
+                send action bar "%remaining triggers% blocks | %remaining countdown% left" to {_p}
+            on trigger:
+                send "nice (%remaining triggers% to go)" to {_p}
+            on pause:                             # countdown freezes here
+                send action bar "PAUSED — %remaining countdown% on the clock" to {_p}
+                send "sprint frozen for a break" to {_p}
+            on resume:
+                send "back on — go!" to {_p}
+            on completion:
+                send "all 15 done!" to {_p}
+            on timeout:
+                send "ran out of time" to {_p}
+            on end:                               # runs no matter how it stopped
+                send action bar "" to {_p}        # clear the live bar
+        register {sprint::%{_p}%}
+
+command /freeze <player>:
+    trigger:
+        if {sprint::%arg-1%} is running:
+            pause {sprint::%arg-1%}               # fires on pause, countdown stops ticking
+            send "froze %arg-1%'s sprint" to sender
+        else if {sprint::%arg-1%} is paused:
+            resume {sprint::%arg-1%}              # fires on resume
+            send "unfroze %arg-1%'s sprint" to sender
+```
+
+What this shows:
+
+- `on pause:` / `on resume:` to react when the listener is frozen and unfrozen.
+- The countdown and the `every` timer are held during a pause, so a break doesn't burn time.
+- `is running` vs `is paused` to make `/freeze` toggle.
 

@@ -174,4 +174,5 @@ This is a Skript feature, not a skLambda setting — see Skript's own docs for t
 - You want to make small **reusable helpers** without making a full Skript function.
 
 For using a lambda as a yes/no test, see [Predicates](Predicates).
+For running a lambda across a whole list, see [List operations](List-operations).
 For event listeners, see [Listeners](Listeners).

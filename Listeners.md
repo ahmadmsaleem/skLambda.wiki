@@ -80,17 +80,91 @@ When the count is reached:
 
 You can use `countdown:` and `triggers:` together. Whichever happens first wins.
 
-## The three callbacks
+## Scoping to an owner: `owner`
 
-Inside a listener you can write up to three sub-sections.
+`owner:` ties the listener to something — usually a player. When that owner leaves the server, the listener stops itself. No cleanup code needed.
+
+```applescript
+listen for block break:
+    owner: {_p}            # stops on its own when {_p} disconnects
+    where:
+        event-player is {_p}
+    on trigger:
+        send "you broke %event-block%" to {_p}
+```
+
+An owner also lets you clean up one owner's listeners by hand with `unregister all listeners owned by {_p}` — see [Stopping many listeners at once](#stopping-many-listeners-at-once).
+
+## Ignoring rapid repeats: `cooldown`
+
+`cooldown:` sets the smallest gap allowed between fires. Events that arrive during the cooldown are ignored: they don't run `on trigger:` and don't count toward `triggers:`.
+
+```applescript
+listen for damage where victim is {_p}:
+    cooldown: 1 second     # at most one counted hit per second
+    on trigger:
+        send "hit!" to {_p}
+```
+
+Handy for events that can fire many times in a quick burst.
+
+## A repeating timer: `every`
+
+`every <time>:` runs a block on a repeating timer for as long as the listener is alive. Good for a live display that refreshes while the listener runs.
+
+```applescript
+listen for damage where victim is {_p}:
+    countdown: 30 seconds
+    every 1 second:
+        send action bar "shield: %remaining countdown% left" to {_p}
+    on trigger:
+        cancel event
+```
+
+The timer pauses when the listener is paused, and stops when the listener ends.
+
+## The callbacks
+
+Inside a listener you can write these sub-sections.
 
 | Block | When it runs |
 |---|---|
 | `on trigger:` | Every time the event happens and passes `where`. |
 | `on completion:` | When `triggers:` is reached. |
 | `on timeout:` | When `countdown:` runs out. Needs `countdown:`. |
+| `on pause:` | When the listener is paused. See [Pausing and resuming](#pausing-and-resuming). |
+| `on resume:` | When the listener is resumed. |
+| `on end:` | **Always**, however the listener stops. Runs after the others. |
 
-All three are optional, but a listener with none of them does nothing.
+`on end:` is the one callback that runs no matter what — completion, timeout, cancel, unregister, or an owner leaving. It's the place for cleanup you want to happen exactly once, however things turn out.
+
+All of them are optional, but a listener with no callbacks does nothing.
+
+## Why a listener ended: `end reason`
+
+Inside `on end:`, `end reason` tells you how the listener stopped. It is one of:
+
+| Reason | Means |
+|---|---|
+| `completion` | `triggers:` was reached. |
+| `timeout` | `countdown:` ran out. |
+| `cancelled` | `cancel listener` / `unregister listener` ran inside `on trigger:`. |
+| `unregistered` | stopped from outside (`unregister`, owner left, or a bulk cleanup). |
+
+```applescript
+listen for block break where event-player is {_p}:
+    countdown: 20 seconds
+    triggers: 5
+    on end:
+        if end reason is completion:
+            send "you broke all 5!" to {_p}
+        else if end reason is timeout:
+            send "out of time" to {_p}
+        else:
+            send "stopped early (%end reason%)" to {_p}
+```
+
+You can also read it from a saved listener anywhere with `end reason of {listener}` or `{listener}'s end reason`. It is not set until the listener has ended.
 
 ## Inside `on trigger:`
 
@@ -98,7 +172,7 @@ You have a few extra tools that only work inside `on trigger:`.
 
 ### `cancel listener`
 
-Stop the listener right now. **Do not** fire `on completion:` or `on timeout:`.
+Stop the listener right now. This does **not** fire `on completion:` or `on timeout:`, but `on end:` still runs (with `end reason` = `cancelled`). You can also write `unregister listener` — it means the same thing.
 
 Useful for "first to reach the goal wins":
 
@@ -164,11 +238,14 @@ If your script uses Skript's experimental `using type hints`, the saved variable
 Sometimes you want to clean up without tracking each listener in its own variable.
 
 ```applescript
-unregister the last created listener   # stop the most recent one
-unregister all listeners               # stop EVERY active listener
+unregister the last created listener        # stop the most recent one
+unregister all listeners owned by {_p}      # stop only the listeners owned by {_p}
+unregister all listeners                    # stop EVERY active listener
 ```
 
-Be careful with `unregister all listeners`: it stops every listener on the **whole server**, from every script — not just yours. Neither of these fires `on completion` or `on timeout`; they just stop.
+`unregister all listeners owned by ...` only touches listeners with a matching `owner:` (see [Scoping to an owner](#scoping-to-an-owner-owner)), so it's a safe way to clean up just one player's listeners.
+
+Be careful with `unregister all listeners`: it stops every listener on the **whole server**, from every script — not just yours. None of these fire `on completion` or `on timeout` — but each stopped listener's `on end:` still runs (with `end reason` = `unregistered`).
 
 To see what's currently running, use the [`/sklambda listeners`](Configuration#the-sklambda-command) command.
 
@@ -178,11 +255,40 @@ You can pause a listener. While paused:
 
 - Events are ignored.
 - The countdown is frozen (it does not count down).
+- Any `every` timer stops ticking.
 
 ```applescript
 pause {shield}
 resume {shield}
 ```
+
+### `on pause:` and `on resume:`
+
+A listener can react to being paused or resumed with two callbacks. `on pause:` runs the moment it pauses; `on resume:` runs when it picks back up. Both are optional.
+
+```applescript
+set {sprint::%{_p}%} to listener for block break where player is {_p}:
+    countdown: 60 seconds
+    triggers: 15
+    every 1 second:                       # live readout while running
+        send action bar "%remaining triggers% blocks | %remaining countdown% left" to {_p}
+    on trigger:
+        send "nice (%remaining triggers% to go)" to {_p}
+    on pause:                             # countdown freezes here
+        send action bar "PAUSED — %remaining countdown% on the clock" to {_p}
+        send "sprint frozen for a break" to {_p}
+    on resume:
+        send "back on — go!" to {_p}
+    on completion:
+        send "all 15 done!" to {_p}
+    on timeout:
+        send "ran out of time" to {_p}
+    on end:                               # runs no matter how it stopped
+        send action bar "" to {_p}        # clear the live bar
+register {sprint::%{_p}%}
+```
+
+Because the countdown and any `every` timer are held while paused, a pause for a break doesn't burn into the time limit — and the live readout naturally stops updating until you resume.
 
 ## Changing a listener from the outside
 
@@ -216,14 +322,24 @@ listen for <event> [where <one condition>]:
         <more conditions>
     countdown: <time>
     triggers: <number>
+    owner: <thing>
+    cooldown: <time>
+    every <time>:
+        ...
     on trigger:
         ...
     on completion:
         ...
     on timeout:
         ...
+    on pause:
+        ...
+    on resume:
+        ...
+    on end:
+        ...
 ```
 
-Everything inside the listener is optional, but you usually want at least one of the three callbacks.
+Everything inside the listener is optional, but you usually want at least one callback.
 
 For full working examples, see [Examples](Examples).

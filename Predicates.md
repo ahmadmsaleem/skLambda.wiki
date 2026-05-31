@@ -102,6 +102,28 @@ listen for block break where {is-stone} passes for event-block:
         send "stone!" to event-player
 ```
 
+## Always and never
+
+skLambda comes with two ready-made predicates: `always()` and `never()`. They ignore whatever you give them — `always()` always passes, `never()` never does.
+
+```applescript
+if always() passes for player:     # always true
+    send "everyone sees this" to player
+
+if never() passes for player:      # always false
+    send "nobody sees this" to player
+```
+
+They slot in anywhere a predicate is expected. One handy use is a feature flag you flip by swapping a single line:
+
+```applescript
+set {_gate} to always()      # change to never() to close the gate for everyone
+if {_gate} passes for player:
+    send "gate open" to player
+```
+
+They also work as list filters — see [List operations](List-operations).
+
 ## Notes
 
 - A lambda that returns anything other than `true` counts as **not** passing.
