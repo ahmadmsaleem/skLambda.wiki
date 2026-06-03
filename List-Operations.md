@@ -1,8 +1,12 @@
 # List operations
 
-skLambda can run a lambda across a whole list for you — transforming, filtering, folding, or sorting it — so you don't have to write the loop yourself.
+skLambda can run a lambda across a whole list for you — transforming, folding, sorting, or picking an extreme element — so you don't have to write the loop yourself.
 
-These all take a list on the left and a lambda (or [predicate](Predicates)) on the right. See [Lambdas](Lambdas) for how to make those.
+Each of these takes a list on the left and a lambda on the right. See [Lambdas](Lambdas) for how to make those.
+
+For **filtering, counting, and finding** a list with a [predicate](Predicates), you don't need a special skLambda expression — Skript's own `where`, `number of`, and `first element of` already do it. See [Filter, count, and find with a predicate](#filter-count-and-find-with-a-predicate) below.
+
+> **Changed in 1.1.1.** skLambda used to ship its own `%list% filtered where … passes`, `count of %list% where … passes`, and `first of %list% where … passes`. Those duplicated what Skript core already provides, so they were **removed**. Combine a predicate with Skript's built-in filter instead, as shown below. The lambda forms (`mapped with`, `reduced with`, `sorted by`, `highest`/`lowest of … by`) are unchanged.
 
 ## Map — transform every element
 
@@ -16,34 +20,6 @@ set {_doubled::*} to (3, 5, 2) mapped with {_double}
 ```
 
 You can also write `mapped using` or `mapped through`. If the lambda returns nothing for an element, that element is dropped.
-
-## Filter — keep only matching elements
-
-`filtered where ... passes` keeps the elements a [predicate](Predicates) passes for, and drops the rest. The result is a shorter list.
-
-```applescript
-set {_big} to lambda (n: number): {_n} > 3
-set {_kept::*} to (3, 5, 2, 8) filtered where {_big} passes
-# {_kept::*} is 5, 8
-```
-
-With a list of predicates, an element is kept only if **all** of them pass — the same all-of rule as a bare `passes` check.
-
-## Count — how many match
-
-`count of ... where ... passes` is like filter, but gives you just the number of matches.
-
-```applescript
-set {_n} to count of {_players::*} where {_is-op} passes
-```
-
-## First — the first match
-
-`first of ... where ... passes` returns the first element a predicate passes for, then stops looking — cheaper than filtering the whole list and taking element 1. Returns nothing if no element matches.
-
-```applescript
-set {_winner} to first element of {_players::*} where {_alive} passes
-```
 
 ## Reduce — fold a list to one value
 
@@ -102,17 +78,50 @@ You can write `max` for `highest` and `min` for `lowest`. Ties keep the first on
 
 Added in 1.1.0.
 
+## Filter, count, and find with a predicate
+
+skLambda has no dedicated filter, count, or first expression — Skript core already gives you all three. Pair a [predicate](Predicates) with Skript's built-in filter using the `input` keyword, which stands for the element being tested.
+
+**Filter** — keep only the elements the predicate passes for, with Skript's `%list% where [...]`:
+
+```applescript
+set {_big} to lambda (n: number): {_n} > 3
+set {_kept::*} to (3, 5, 2, 8) where [{_big} passes for input]
+# {_kept::*} is 5, 8
+```
+
+**Count** — wrap that filter in Skript's `number of`:
+
+```applescript
+set {_n} to number of ({_players::*} where [{_is-op} passes for input])
+```
+
+**First** — wrap it in Skript's `first element of`; Skript stops at the first match, so it's cheap:
+
+```applescript
+set {_winner} to first element of ({_players::*} where [{_alive} passes for input])
+```
+
+A predicate list works too: `[{_checks::*} passes for input]` keeps an element only if **all** of them pass — the same all-of rule as a bare `passes` check. For "doesn't match", reach for a [`negated`](Predicates#flipping-a-predicate-negated) predicate.
+
+> These three used to have skLambda spellings (`filtered where … passes`, `count of … where … passes`, `first of … where … passes`); they were **removed in 1.1.1** as duplicates of Skript core. The `where [... passes for input]` form above replaces all of them.
+
 ## Quick reference
 
 | Operation | Gives back | Lambda it takes |
 |---|---|---|
 | `%list% mapped with %lambda%` | a new list, same size | 1-arg value lambda |
-| `%list% filtered where %predicate% passes` | a shorter list | predicate |
-| `count of %list% where %predicate% passes` | a number | predicate |
-| `first of %list% where %predicate% passes` | one element | predicate |
 | `%list% reduced with %lambda% [from %start%]` | one value | 2-arg lambda |
 | `highest of %list% by %lambda%` (`max`) | one element | 1-arg key lambda |
 | `lowest of %list% by %lambda%` (`min`) | one element | 1-arg key lambda |
 | `%list% sorted by %lambda%` | the list, reordered | 1-arg key lambda |
+
+For filtering, counting, and finding, use Skript's own list tools with a predicate (see above):
+
+| Want | Skript core + predicate |
+|---|---|
+| keep matching elements | `%list% where [%predicate% passes for input]` |
+| how many match | `number of (%list% where [%predicate% passes for input])` |
+| the first match | `first element of (%list% where [%predicate% passes for input])` |
 
 For full working examples, see [Examples](Examples).

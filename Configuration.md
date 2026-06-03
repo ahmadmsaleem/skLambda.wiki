@@ -8,13 +8,15 @@ You can switch off a whole feature. A switched-off feature adds no syntax at all
 
 ```yaml
 # Lambdas: the `lambda` type, inline lambdas, call/run, `passes`, `negated`, `bound`,
-# the list operations (map/filter/reduce/sort/count/first/min/max), and always()/never().
+# the lambda list operations (map/reduce/sort/min/max), and always()/never().
 lambda: true
 
 # Listeners: the `listen` section, register/unregister/pause/resume, on register / on end,
 # remaining triggers / remaining countdown, active-listener queries, and state checks.
 listener: true
 ```
+
+(Filtering, counting, and finding a list use Skript core's own `where` / `number of` / `first element of` with a [predicate](Predicates) — they're not part of this toggle. See [List operations](List-operations#filter-count-and-find-with-a-predicate).)
 
 If you turn both off, skLambda warns you in the console and does nothing.
 
@@ -24,7 +26,9 @@ If you turn both off, skLambda warns you in the console and does nothing.
 update-notifications: true
 ```
 
-This is reserved for a future "a new version is out" message in the console. It does nothing yet.
+When on, skLambda checks Modrinth on startup for a newer release. If one exists, it logs a note to the console and tells op players on join (with a clickable download link). Set it to `false` to switch the check off.
+
+Since **1.1.1 is the final release**, this will never actually find a newer version — but the check still runs while it's enabled.
 
 ## The listener leak detector
 

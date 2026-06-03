@@ -357,8 +357,8 @@ command /gatecheck:
         else:
             send "gate closed" to {_p}
 
-        set {_kept::*} to all players filtered where always() passes    # keeps everyone
-        set {_dropped::*} to all players filtered where never() passes  # keeps no one
+        set {_kept::*} to all players where [always() passes for input]    # keeps everyone
+        set {_dropped::*} to all players where [never() passes for input]  # keeps no one
         send "always() kept %size of {_kept::*}%, never() kept %size of {_dropped::*}%" to {_p}
 ```
 
@@ -369,7 +369,7 @@ What this shows:
 
 ## 13. List operations
 
-Map, filter, reduce, sort, count, and first — let the addon do the looping.
+Map, reduce, and sort with a lambda; filter, count, and find with a predicate — let the addon (and Skript core) do the looping.
 
 ```applescript
 command /listops:
@@ -383,9 +383,9 @@ command /listops:
         set {_doubled::*} to {_nums::*} mapped with {_double}
         send "doubled: %{_doubled::*}%" to {_p}               # 6, 10, 4, 16
 
-        # filter: keep only matching elements
+        # filter: keep only matching elements (Skript's own `where`, fed a predicate)
         set {_big} to lambda (n: number): {_n} > 3
-        set {_kept::*} to {_nums::*} filtered where {_big} passes
+        set {_kept::*} to {_nums::*} where [{_big} passes for input]
         send "over 3: %{_kept::*}%" to {_p}                   # 5, 8
 
         # reduce: fold the whole list to one value
@@ -394,9 +394,9 @@ command /listops:
         set {_total} to {_nums::*} reduced with {_add}
         send "sum = %{_total}%" to {_p}                       # 18
 
-        # count / first: same predicate, just the tally or the first hit
-        send "%count of {_nums::*} where {_big} passes% numbers over 3" to {_p}
-        send "first over 3: %first element of {_nums::*} where {_big} passes%" to {_p}
+        # count / first: same predicate via Skript's `number of` and `first element of`
+        send "%number of ({_nums::*} where [{_big} passes for input])% numbers over 3" to {_p}
+        send "first over 3: %first element of ({_nums::*} where [{_big} passes for input])%" to {_p}
 
         # sort: order a list by a key the lambda pulls out of each element
         set {_score} to lambda (pl: player) -> number:
@@ -408,7 +408,7 @@ command /listops:
 What this shows:
 
 - One stored lambda or predicate, applied across a whole list.
-- `mapped with` / `reduced with` / `sorted by` take value lambdas; `filtered where` / `count of ... where` / `first of ... where` take predicates. See [List operations](List-operations).
+- `mapped with` / `reduced with` / `sorted by` take value lambdas; filtering, counting, and finding pair a predicate with Skript's own `where [... passes for input]`. See [List operations](List-operations#filter-count-and-find-with-a-predicate).
 
 ## 14. Live display with `every` and `cooldown`
 
@@ -694,15 +694,15 @@ command /combinators:
         else:
             send "<gold>negated: you ARE op" to {_p}
 
-        # negated drops straight into the list ops
-        set {_visitors::*} to all players filtered where {_not-op} passes
+        # negated drops straight into Skript's filter
+        set {_visitors::*} to all players where [{_not-op} passes for input]
         send "<aqua>%size of {_visitors::*}% non-op player(s) online" to {_p}
 ```
 
 What this shows:
 
 - `bound` for partial application, including binding every argument into a thunk. See [Lambdas](Lambdas#pre-filling-arguments-bound).
-- `negated` to flip a predicate and reuse it in `filtered where`. See [Predicates](Predicates#flipping-a-predicate-negated).
+- `negated` to flip a predicate and reuse it in Skript's `where` filter. See [Predicates](Predicates#flipping-a-predicate-negated).
 
 ## 21. Paired setup and teardown with `on register`
 

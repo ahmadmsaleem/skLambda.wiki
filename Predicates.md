@@ -56,14 +56,14 @@ if {_not-op} passes for player:
     send "you're not staff" to player
 ```
 
-This shines with `filtered where` and `count of … where`, where there's no inline "doesn't" to reach for:
+This shines when you filter a list, where there's no inline "doesn't" to reach for. Drop it into Skript's `where` filter:
 
 ```applescript
-set {_visitors::*} to all players filtered where {_not-op} passes
+set {_visitors::*} to all players where [{_not-op} passes for input]
 send "%size of {_visitors::*}% non-op players online" to player
 ```
 
-Added in 1.1.0.
+Added in 1.1.0. For how `where [... passes for input]` filters a list, see [List operations](List-operations#filter-count-and-find-with-a-predicate).
 
 ## A list of predicates
 
@@ -143,7 +143,7 @@ if {_gate} passes for player:
     send "gate open" to player
 ```
 
-They also work as list filters — see [List operations](List-operations).
+They also work as list filters — see [List operations](List-operations#filter-count-and-find-with-a-predicate).
 
 ## Notes
 
