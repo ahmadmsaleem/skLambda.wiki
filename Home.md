@@ -2,6 +2,8 @@
 
 Welcome to the **skLambda** wiki.
 
+**Requirements:** Paper 1.21.1+ · Skript 2.15+
+
 ## Documentation
 
 - **[Lambdas](Lambdas)** — make a lambda, call it, and pass it around. Includes inline lambdas and turning a function into a lambda.

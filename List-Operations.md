@@ -58,6 +58,22 @@ set {_total} to (3, 5, 2) reduced with {_add}
 
 A one-element list reduces to that element (the lambda never runs). An empty list reduces to nothing. You can also write `reduced using`.
 
+### Starting value: `reduced with … from`
+
+`%list% reduced with %lambda% from %start%` sets what the running result begins at. Now the lambda runs once for **every** element — the first call combines the start value with element 1.
+
+```applescript
+set {_total} to (3, 5, 2) reduced with {_add} from 100
+# add(100, 3) = 103, add(103, 5) = 108, add(108, 2) = 110  ->  {_total} is 110
+```
+
+Two things this gives you:
+
+- An **empty list** safely returns the start value instead of nothing.
+- The start can be a **different type** than the elements — for example, folding a list of items down into one piece of text.
+
+Added in 1.1.0.
+
 ## Sort — order by a key
 
 `sorted by` orders a list using a lambda that pulls a sort key out of each element. The lambda runs once per element and returns something comparable (a number, text, …); the list comes back ordered by those keys, lowest first.
@@ -71,6 +87,21 @@ set {_ranked::*} to all players sorted by {_score}
 
 Elements whose keys can't be compared keep their original order (the sort is stable).
 
+## Highest and lowest — the top element by a key
+
+`highest of … by` and `lowest of … by` give you back the single element with the biggest (or smallest) key. You write a lambda that scores each element, and you get the winning **element** itself — not the score.
+
+```applescript
+set {_score} to lambda (p: player) -> number:
+    return {_p}'s level
+set {_top} to highest of all players by {_score}     # the highest-level player
+set {_bottom} to lowest of all players by {_score}   # the lowest-level player
+```
+
+You can write `max` for `highest` and `min` for `lowest`. Ties keep the first one found; an empty list gives nothing. This is cheaper than sorting the whole list when you only want the one extreme element.
+
+Added in 1.1.0.
+
 ## Quick reference
 
 | Operation | Gives back | Lambda it takes |
@@ -79,7 +110,9 @@ Elements whose keys can't be compared keep their original order (the sort is sta
 | `%list% filtered where %predicate% passes` | a shorter list | predicate |
 | `count of %list% where %predicate% passes` | a number | predicate |
 | `first of %list% where %predicate% passes` | one element | predicate |
-| `%list% reduced with %lambda%` | one value | 2-arg lambda |
+| `%list% reduced with %lambda% [from %start%]` | one value | 2-arg lambda |
+| `highest of %list% by %lambda%` (`max`) | one element | 1-arg key lambda |
+| `lowest of %list% by %lambda%` (`min`) | one element | 1-arg key lambda |
 | `%list% sorted by %lambda%` | the list, reordered | 1-arg key lambda |
 
 For full working examples, see [Examples](Examples).

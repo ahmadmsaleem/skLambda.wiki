@@ -7,12 +7,12 @@ skLambda makes a `config.yml` file in its plugin folder the first time it runs. 
 You can switch off a whole feature. A switched-off feature adds no syntax at all. Both default to `true`.
 
 ```yaml
-# Lambdas: the `lambda` type, inline lambdas, call/run, `passes`,
-# the list operations (map/filter/reduce/sort/count/first), and always()/never().
+# Lambdas: the `lambda` type, inline lambdas, call/run, `passes`, `negated`, `bound`,
+# the list operations (map/filter/reduce/sort/count/first/min/max), and always()/never().
 lambda: true
 
-# Listeners: the `listen` section, register/unregister/pause/resume,
-# remaining triggers / remaining countdown, and listener state checks.
+# Listeners: the `listen` section, register/unregister/pause/resume, on register / on end,
+# remaining triggers / remaining countdown, active-listener queries, and state checks.
 listener: true
 ```
 

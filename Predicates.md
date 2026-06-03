@@ -44,6 +44,27 @@ if not {is-op} passes for player:
 
 Both do the same thing.
 
+## Flipping a predicate: `negated`
+
+`doesn't pass` and `not` flip the answer of a single check. `negated %lambda%` (or `negation of %lambda%`) is different: it hands you back a **new predicate** that passes exactly when the original would fail. Because it's a predicate itself, you can store it, pass it around, and drop it into [list operations](List-operations).
+
+```applescript
+set {_is-op} to lambda (p: player): {_p} is op
+set {_not-op} to negated {_is-op}
+
+if {_not-op} passes for player:
+    send "you're not staff" to player
+```
+
+This shines with `filtered where` and `count of … where`, where there's no inline "doesn't" to reach for:
+
+```applescript
+set {_visitors::*} to all players filtered where {_not-op} passes
+send "%size of {_visitors::*}% non-op players online" to player
+```
+
+Added in 1.1.0.
+
 ## A list of predicates
 
 You can keep many predicates in a list and test them together.

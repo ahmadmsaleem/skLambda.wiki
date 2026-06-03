@@ -46,10 +46,11 @@ If the body is just one line, you can write the whole lambda on one line. Put th
 set {_is-op} to lambda (p: player): {_p} is op
 ```
 
-This is handy for short lambdas. The body can be one of two things:
+This is handy for short lambdas. The body can be one of three things:
 
 - A **condition** (like `{_p} is op`). The lambda gives back `true` or `false`. This is called a **predicate** — see [Predicates](Predicates).
 - An **effect** (like `send "hi" to {_p}`). The lambda just does it and gives nothing back.
+- A **value** — the lambda gives that value back. Write it with `return`, or just leave a bare expression and it's returned for you.
 
 ```applescript
 # a predicate — returns yes/no
@@ -57,9 +58,15 @@ add lambda (n: number): {_n} > 0 to {positive-checks::*}
 
 # an effect — just does something
 run lambda (p: player): send "hi" with player
+
+# a value — both of these return a number
+set {_add} to lambda (a: number, b: number): return {_a} + {_b}
+set {_double} to lambda (n: number): {_n} * 2
 ```
 
-For longer bodies, or when you need an explicit `return`, use the section form (the `lambda ...:` block shown above) instead.
+Returning a value from a one-line lambda is **new in 1.1.0**. Before, a one-liner could only test something or do something. Now `lambda (n): {_n} * 2` hands the value back, so inline lambdas drop straight into the [list operations](List-operations) like `mapped with`.
+
+For longer bodies, or when you want to be explicit, use the section form (the `lambda ...:` block shown above) instead.
 
 ## Calling a lambda
 
@@ -122,6 +129,46 @@ set {_r} to call lambda {_plus5} with 10
 
 The inner lambda remembers `{_n}` from the outer one. So `{_plus5}` is now a lambda that always adds 5.
 
+## Capturing nearby variables
+
+More generally, a lambda keeps a **snapshot** of the local variables (`{_x}`) around it from the moment you wrote it. When the lambda runs later — even from a completely different trigger — it can still read them. (This is **new in 1.1.0**; it's also what makes the factory above work.)
+
+```applescript
+set {_tax} to 0.2
+set {_with-tax} to lambda (price: number) -> number:
+    return {_price} * (1 + {_tax})       # {_tax} is captured here
+
+set {_total} to call lambda {_with-tax} with 100     # 120
+```
+
+Three things to know:
+
+- It's a **copy taken at definition time**. Changing `{_tax}` afterwards won't change what the lambda sees, and anything the lambda does to `{_tax}` inside its body won't leak back out.
+- If a **parameter shares a name** with a captured local, the parameter wins inside the body.
+- This only concerns **locals** (`{_x}`). Global variables (`{x}`, `{-x}`) were always shared across everything, and still are.
+
+## Pre-filling arguments: `bound`
+
+`%lambda% with %values% bound` makes a new lambda with the first argument (or arguments) already filled in. It's a head start: an "add two numbers" lambda becomes "add 5 to whatever you give me."
+
+```applescript
+set {_add} to lambda (a: number, b: number) -> number:
+    return {_a} + {_b}
+
+set {_add5} to {_add} with 5 bound          # a one-argument lambda
+set {_x} to call lambda {_add5} with 10     # 15
+set {_y} to call lambda {_add5} with 100    # 105
+```
+
+Bind **every** argument and you get a zero-argument lambda (a "thunk") that just returns the answer when called:
+
+```applescript
+set {_answer} to {_add} with (40, 2) bound
+set {_r} to call lambda {_answer}           # 42
+```
+
+Added in 1.1.0. For flipping a predicate's result, see [`negated`](Predicates#flipping-a-predicate-negated).
+
 ## Turning a function into a lambda
 
 Already have a Skript `function`? You can wrap it in a lambda with `function lambda "name"`. Now you can store it, pass it around, and call it like any other lambda.
@@ -166,6 +213,18 @@ command /testlambda:
 Without `using type hints`, the bad line still loads (Skript treats the variable as "could be anything"); it just won't be caught early. Turning hints on is a nice way to catch slip-ups while you write.
 
 This is a Skript feature, not a skLambda setting — see Skript's own docs for the details. It's experimental, so it may change.
+
+## Using lambdas from Java
+
+If you're writing a Java plugin that talks to skLambda, you can turn a Skript lambda straight into a normal Java functional interface and call it like any other Java function:
+
+- `asPredicate()`
+- `asFunction()`
+- `asBiFunction()`
+- `asConsumer()`
+- `asSupplier()`
+
+Pick the one that matches your lambda's shape — its argument count and whether it returns a value. Added in 1.1.0.
 
 ## When are lambdas useful?
 

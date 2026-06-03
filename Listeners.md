@@ -95,6 +95,32 @@ listen for block break:
 
 An owner also lets you clean up one owner's listeners by hand with `unregister all listeners owned by {_p}` — see [Stopping many listeners at once](#stopping-many-listeners-at-once).
 
+### More than just players
+
+As of 1.1.0, an owner can also be an **entity**, a **chunk**, or a **world**, and the listener cleans itself up automatically when that owner goes away:
+
+| Owner | Stops itself when… |
+|---|---|
+| offline player (online players too) | the player disconnects |
+| entity | it leaves the loaded world — death, despawn, or its chunk unloading |
+| chunk | the chunk unloads |
+| world | the world unloads |
+
+Cleanup fires when the owner *goes away*, so a player who is already offline when you register won't trigger it on their own — the listener just runs until it ends some other way.
+
+```applescript
+spawn a zombie at location of {_p}
+set {_zombie} to last spawned entity
+listen for damage:
+    owner: {_zombie}        # auto-unregisters when the zombie dies or unloads
+    where:
+        victim is {_zombie}
+    on trigger:
+        send "your zombie got hit" to {_p}
+```
+
+Each of these fires the listener's `on end:` with `end reason` = `unregistered`. Also fixed in 1.1.0: teleporting a player **between worlds** no longer wrongly stops their listeners.
+
 ## Ignoring rapid repeats: `cooldown`
 
 `cooldown:` sets the smallest gap allowed between fires. Events that arrive during the cooldown are ignored: they don't run `on trigger:` and don't count toward `triggers:`.
@@ -129,6 +155,7 @@ Inside a listener you can write these sub-sections.
 
 | Block | When it runs |
 |---|---|
+| `on register:` | Once, the moment the listener starts. Its partner is `on end:`. |
 | `on trigger:` | Every time the event happens and passes `where`. |
 | `on completion:` | When `triggers:` is reached. |
 | `on timeout:` | When `countdown:` runs out. Needs `countdown:`. |
@@ -137,6 +164,20 @@ Inside a listener you can write these sub-sections.
 | `on end:` | **Always**, however the listener stops. Runs after the others. |
 
 `on end:` is the one callback that runs no matter what — completion, timeout, cancel, unregister, or an owner leaving. It's the place for cleanup you want to happen exactly once, however things turn out.
+
+`on register:` is the opposite bookend (**new in 1.1.0**): it runs once, the instant the listener becomes active. For a listener you save and start later, it fires on `register` — not when you define it. Pairing `on register:` (setup) with `on end:` (teardown) keeps both halves of a listener's lifecycle in one place.
+
+```applescript
+set {watch::%{_p}%} to listener for block break where player is {_p}:
+    triggers: 3
+    on register:
+        send "watcher armed — break 3 blocks" to {_p}
+    on trigger:
+        send "%remaining triggers% to go" to {_p}
+    on end:
+        send "watcher gone (%end reason%)" to {_p}
+register {watch::%{_p}%}      # on register: fires here, not at the set above
+```
 
 All of them are optional, but a listener with no callbacks does nothing.
 
@@ -249,6 +290,26 @@ Be careful with `unregister all listeners`: it stops every listener on the **who
 
 To see what's currently running, use the [`/sklambda listeners`](Configuration#the-sklambda-command) command.
 
+## Listing the running listeners
+
+You can also pull the live listeners as a real list — to loop over, count, or feed to `unregister`.
+
+```applescript
+all active listeners            # every listener running right now, server-wide
+listeners owned by {_p}         # only the ones whose owner: is {_p}
+```
+
+`all active listeners` is the same set `/sklambda listeners` shows. `listeners owned by …` matches only listeners that declared a matching `owner:` — a `where player is {_p}` filter does **not** make a listener "owned by" that player.
+
+```applescript
+send "%size of all active listeners% listeners running" to player
+
+loop listeners owned by {_p}:        # same effect as unregister all listeners owned by {_p}
+    unregister loop-value
+```
+
+Added in 1.1.0.
+
 ## Pausing and resuming
 
 You can pause a listener. While paused:
@@ -320,11 +381,13 @@ if {shield} is running:    # registered and not paused
 listen for <event> [where <one condition>]:
     where:
         <more conditions>
-    countdown: <time>
+    countdown: <timestamp>
     triggers: <number>
-    owner: <thing>
-    cooldown: <time>
-    every <time>:
+    owner: <offline player, entity, chunk, world>
+    cooldown: <timestamp>
+    every <timestamp>:
+        ...
+    on register:
         ...
     on trigger:
         ...

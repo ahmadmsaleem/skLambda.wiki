@@ -487,3 +487,304 @@ What this shows:
 - The countdown and the `every` timer are held during a pause, so a break doesn't burn time.
 - `is running` vs `is paused` to make `/freeze` toggle.
 
+## 16. Owner types — entity, chunk, and world
+
+`owner:` works for more than players now. A listener auto-unregisters the moment its owner leaves: an entity dies or leaves the loaded world, or a chunk/world unloads. Each watcher's `on end:` fires with `end reason` = `unregistered`. (Players on disconnect are covered by [example 10](#10-owner-scoped-watchers).)
+
+```applescript
+# entity owner: a watcher bound to a spawned zombie — it dies with the zombie
+command /entityguard:
+    trigger:
+        set {_p} to sender
+        spawn a zombie at location of {_p}
+        set {_zombie} to last spawned entity
+        send "<yellow>spawned a zombie — hit it. the watcher auto-cleans when the zombie dies." to {_p}
+        listen for damage:
+            owner: {_zombie}                 # auto-unregisters when the zombie leaves the world
+            where:
+                victim is {_zombie}
+            on trigger:
+                wait 1 tick                     # ensure the damage applies before we check health
+                send "<aqua>your zombie took a hit (%health of {_zombie}% hp left)" to {_p}
+            on end:
+                send "<gray>zombie gone (%end reason%) — watcher cleaned itself up" to {_p}
+
+
+# chunk owner: a watcher bound to the chunk you're standing in — it unloads with the chunk
+command /chunkwatch:
+    trigger:
+        set {_p} to sender
+        set {_chunk} to chunk at location of {_p}
+        send "<yellow>watching this chunk for block breaks. walk away + let it unload to auto-clean." to {_p}
+        listen for block break:
+            owner: {_chunk}                  # auto-unregisters when this chunk unloads
+            where:
+                chunk at location of event-block is {_chunk}
+            on trigger:
+                send "<aqua>block broken in the watched chunk" to {_p}
+            on end:
+                send "<gray>chunk watcher ended (%end reason%)" to {_p}
+
+
+# world owner: a watcher bound to a world — it stops if that world is unloaded
+command /worldwatch:
+    trigger:
+        set {_p} to sender
+        set {_w} to world of {_p}
+        send "<yellow>watching '%{_w}%' for lightning. unloading the world auto-cleans it." to {_p}
+        listen for lightning strike:
+            owner: {_w}                      # auto-unregisters when this world unloads
+            where:
+                event-world is {_w}
+            on trigger:
+                send "<aqua>lightning struck in %{_w}%" to {_p}
+            on end:
+                send "<gray>world watcher ended (%end reason%)" to {_p}
+```
+
+What this shows:
+
+- `owner:` accepting an entity, chunk, or world — not just a player.
+- Auto-cleanup tied to the owner's lifecycle, with `on end:` reporting `end reason` = `unregistered`.
+
+## 17. Recursive vein miner
+
+A bigger, real-world build: sneak-mine an ore and the whole connected vein breaks. The flood-fill is a lambda that captures the ore set from `on load` and recurses by passing **itself** as its first argument.
+
+```applescript
+options:
+    veinminer_enabled: true
+    veinminer_max_size: 128    # safety cap on vein size, prevents runaway recursion
+
+
+on load:
+    if {veinminer::listener} is registered:
+        unregister {veinminer::listener}
+
+    parse if {@veinminer_enabled} is true:
+
+        set {veinminer::ores::*} to tag values of tag "ores"
+        add Andesite, Diorite and Granite to {veinminer::ores::*}
+
+        set {_flood} to lambda (self: object, loc: location, ore: itemtype, miner: player) -> object:
+            if {veinminer::mined::%{_miner}'s uuid%} >= {@veinminer_max_size}:
+                return 0
+            set {_min} to {_loc} offset by vector(-1, -1, -1)
+            set {_max} to {_loc} offset by vector(1, 1, 1)
+            loop blocks within {_min} and {_max}:
+                if loop-block is {_ore}:
+                    break loop-block using {_miner}'s tool     # drops respect fortune / silk touch
+                    add 1 to {veinminer::mined::%{_miner}'s uuid%}
+                    run lambda {_self} with {_self}, location of loop-block, {_ore}, {_miner}
+            return 0
+
+        set {veinminer::listener} to listener for block break:
+            on trigger:
+                if event-player is not sneaking: # hold sneak to vein-mine
+                    skip trigger
+                # find which configured ore was mined (canonical block-vs-itemtype match)
+                delete {_ore}
+                loop {veinminer::ores::*}:
+                    if event-block is loop-value:
+                        set {_ore} to loop-value
+                if {_ore} is not set: # not a vein-mineable ore
+                    skip trigger
+                cancel event # we break the whole vein ourselves
+                set {veinminer::mined::%event-player's uuid%} to 0
+                # {_flood} is captured from `on load`; pass it to itself to kick off the recursion
+                run lambda {_flood} with {_flood}, location of event-block, {_ore}, event-player
+                delete {veinminer::mined::%event-player's uuid%}
+        register {veinminer::listener}
+```
+
+What this shows:
+
+- A lambda that **recurses** by taking itself as a parameter (`{_self}`) and re-running it.
+- A lambda **captured at parse/load time** and used much later inside a listener's `on trigger:`.
+- A `triggers`-free server-wide listener re-armed cleanly on every reload.
+
+## 18. Inline value lambdas
+
+One-liners can return a value now — with `return`, or just a bare expression.
+
+```applescript
+command /inlinevalue:
+    trigger:
+        set {_p} to sender
+        set {_add} to lambda (a: object, b: object): return {_a} + {_b}
+        set {_double} to lambda (n: number): {_n} * 2
+
+        send "<green>add(3, 4) = %call lambda {_add} with 3, 4%" to {_p}        # 7
+        send "<green>double(21) = %call lambda {_double} with 21%" to {_p}      # 42
+
+        # because they're values, they drop straight into the list ops from example 13
+        set {_nums::*} to 3, 5, and 8
+        send "<aqua>doubled: %{_nums::*} mapped with {_double}%" to {_p}        # 6, 10, 16
+```
+
+What this shows:
+
+- A one-line lambda returning a value, both with `return` and as a bare expression.
+- The result slotting straight into `mapped with`. See [Lambdas](Lambdas#inline-lambdas).
+
+## 19. Closures — capturing locals
+
+A lambda closes over the local variables around it: a by-value snapshot is taken when it's created and stays readable inside the body when it's called later, even from another trigger. A parameter shadows a captured local of the same name.
+
+```applescript
+command /closures:
+    trigger:
+        set {_p} to sender
+
+        # a lambda factory — each returned adder closes over its own {_step}
+        set {_make_adder} to lambda (step: number) -> object:
+            set {_adder} to lambda (n: number) -> number:
+                return {_n} + {_step}            # {_step} captured from this factory call
+            return {_adder}
+        set {_add5} to call lambda {_make_adder} with 5
+        set {_add100} to call lambda {_make_adder} with 100
+        send "<green>add5(10) = %call lambda {_add5} with 10%" to {_p}          # 15
+        send "<green>add100(10) = %call lambda {_add100} with 10%" to {_p}      # 110
+
+        # a parameter named like a captured local wins — this returns the PARAMETER, not any outer {_step}
+        set {_shadow} to lambda (step: number) -> number:
+            return {_step}
+        send "<gray>param shadows capture: %call lambda {_shadow} with 42%" to {_p}   # 42
+
+        # the registry pattern: {_sum} is a LOCAL, but the snapshot keeps it alive inside {-combine}
+        set {_sum} to lambda (a: number, b: number) -> number:
+            return {_a} + {_b}
+        set {-combine} to lambda (n: number) -> number:
+            set {_nums::*} to 10, 20, and {_n}
+            return {_nums::*} reduced with {_sum}      # {_sum} captured at definition time
+        send "<aqua>combine(5) = %call lambda {-combine} with 5%" to {_p}       # 35
+```
+
+What this shows:
+
+- A factory whose returned lambdas each close over their own captured value.
+- A parameter shadowing a captured local of the same name.
+- A captured local kept alive inside a global-stored lambda for later calls. See [Lambdas](Lambdas#capturing-nearby-variables).
+
+## 20. Combinators — `bound` and `negated`
+
+Pre-fill leading arguments with `%lambda% with %args% bound`, and flip a predicate with `negated %lambda%`. Both compose with everything else.
+
+```applescript
+command /combinators:
+    trigger:
+        set {_p} to sender
+
+        # bind: pre-fill the first argument, get a one-arg lambda back
+        set {_add} to lambda (a: number, b: number) -> number:
+            return {_a} + {_b}
+        set {_add5} to {_add} with 5 bound
+        send "<green>add5(10) = %call lambda {_add5} with 10%" to {_p}          # 15
+        send "<green>add5(100) = %call lambda {_add5} with 100%" to {_p}        # 105
+
+        # bind every argument -> a zero-arg lambda (a thunk)
+        set {_answer} to {_add} with (40, 2) bound
+        send "<green>answer() = %call lambda {_answer}%" to {_p}                # 42
+
+        # negated: flip a predicate
+        set {_is-op} to lambda (pl: player): {_pl} is op
+        set {_not-op} to negated {_is-op}
+        if {_not-op} passes for {_p}:
+            send "<gray>negated: you are NOT op" to {_p}
+        else:
+            send "<gold>negated: you ARE op" to {_p}
+
+        # negated drops straight into the list ops
+        set {_visitors::*} to all players filtered where {_not-op} passes
+        send "<aqua>%size of {_visitors::*}% non-op player(s) online" to {_p}
+```
+
+What this shows:
+
+- `bound` for partial application, including binding every argument into a thunk. See [Lambdas](Lambdas#pre-filling-arguments-bound).
+- `negated` to flip a predicate and reuse it in `filtered where`. See [Predicates](Predicates#flipping-a-predicate-negated).
+
+## 21. Paired setup and teardown with `on register`
+
+`on register:` runs when the listener becomes active; `on end:` runs when it stops. For a declared listener the setup fires on `register`, not at definition.
+
+```applescript
+command /onregister:
+    trigger:
+        set {_p} to sender
+        send "<yellow>arming a watcher with matched setup + teardown..." to {_p}
+        set {reg_demo::%{_p}%} to listener for block break where player is {_p}:
+            owner: {_p}                  # makes it "yours" — shows up under `listeners owned by` and auto-cleans on quit
+            triggers: 3
+            on register:
+                send "<green>[setup] watcher armed — break 3 blocks" to {_p}
+            on trigger:
+                send "<aqua>%remaining triggers% blocks left" to {_p}
+            on completion:
+                send "<gold>all 3 broken!" to {_p}
+            on end:
+                send "<gray>[teardown] watcher gone (%end reason%)" to {_p}
+        register {reg_demo::%{_p}%}      # <- 'on register' fires here, not at the `set` above
+```
+
+What this shows:
+
+- `on register:` as the setup partner to `on end:`.
+- For a saved listener, setup firing at `register`, not at the `set`. See [Listeners](Listeners#the-callbacks).
+
+## 22. Listing and clearing listeners
+
+`all active listeners` and `listeners owned by %object%` are real lists you can loop, count, or feed to `unregister`. Note: "owned by" means the listener declared an `owner:` entry — a `where player is {_p}` filter does **not** make it yours. Run `/watchme` ([example 10](#10-owner-scoped-watchers)) or `/onregister` ([example 21](#21-paired-setup-and-teardown-with-on-register)) first, since both set `owner: {_p}`, to see your count climb.
+
+```applescript
+command /listenerquery:
+    trigger:
+        set {_p} to sender
+        send "<gray>%size of all active listeners% listener(s) active server-wide" to {_p}
+        send "<gray>%size of listeners owned by {_p}% of them are yours" to {_p}
+        # cleanup via the query + a loop (equivalent to `unregister all listeners owned by {_p}`)
+        loop listeners owned by {_p}:
+            unregister loop-value
+        send "<gray>cleared yours — %size of listeners owned by {_p}% left" to {_p}
+```
+
+What this shows:
+
+- `all active listeners` and `listeners owned by` as countable, loopable lists.
+- Bulk cleanup by looping the query and unregistering each. See [Listeners](Listeners#listing-the-running-listeners).
+
+## 23. Aggregates — `min`/`max by` and seeded reduce
+
+`highest`/`lowest of … by` returns the **element** with the smallest/largest key, and `reduced with … from %seed%` runs for every element starting from a seed (safe on empty lists, and the seed may be a different type).
+
+```applescript
+command /aggregates:
+    trigger:
+        set {_p} to sender
+        set {_nums::*} to 3, 5, 2, and 8
+
+        # seeded reduce: lambda runs for every element, starting from the seed
+        set {_add} to lambda (a: number, b: number) -> number:
+            return {_a} + {_b}
+        send "<green>sum from 100 = %{_nums::*} reduced with {_add} from 100%" to {_p}   # 118
+        clear {_empty::*}
+        send "<green>empty from 0 = %{_empty::*} reduced with {_add} from 0%" to {_p}     # 0 (lambda never runs)
+
+        # min/max by a key lambda — returns the element with the smallest/largest key
+        set {_abs} to lambda (n: number) -> number:
+            return abs({_n})
+        set {_signed::*} to -7, 3, and -1
+        send "<aqua>closest to zero: %lowest of {_signed::*} by {_abs}%" to {_p}     # -1
+        send "<aqua>farthest from zero: %highest of {_signed::*} by {_abs}%" to {_p}   # -7
+
+        # players: top by level — hands back the player, not the number
+        set {_score} to lambda (pl: player) -> number:
+            return {_pl}'s level
+        send "<gold>top player by level: %highest of all players by {_score}%" to {_p}
+```
+
+What this shows:
+
+- A seeded `reduced with … from` that's safe on an empty list and can change type.
+- `highest`/`lowest of … by` returning the winning element rather than its key. See [List operations](List-operations#highest-and-lowest--the-top-element-by-a-key).
+
