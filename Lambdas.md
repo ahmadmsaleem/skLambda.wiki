@@ -13,10 +13,10 @@ set {_double} to lambda (n: number) -> number:
 
 What this says:
 
-- `lambda` — start a lambda.
-- `(n: number)` — it takes one argument called `n`, which must be a number.
-- `-> number` — it gives back a number.
-- `return {_n} * 2` — the value it gives back is `n * 2`.
+- `lambda` starts a lambda.
+- `(n: number)` means it takes one argument called `n`, which must be a number.
+- `-> number` means it gives back a number.
+- `return {_n} * 2` is the value it gives back, `n * 2`.
 
 Inside the body, the arguments become local variables: `n` becomes `{_n}`.
 
@@ -48,18 +48,18 @@ set {_is-op} to lambda (p: player): {_p} is op
 
 This is handy for short lambdas. The body can be one of three things:
 
-- A **condition** (like `{_p} is op`). The lambda gives back `true` or `false`. This is called a **predicate** — see [Predicates](Predicates).
+- A **condition** (like `{_p} is op`). The lambda gives back `true` or `false`. This is called a **predicate**. See [Predicates](Predicates).
 - An **effect** (like `send "hi" to {_p}`). The lambda just does it and gives nothing back.
-- A **value** — the lambda gives that value back. Write it with `return`, or just leave a bare expression and it's returned for you.
+- A **value**. The lambda gives that value back. Write it with `return`, or just leave a bare expression and it's returned for you.
 
 ```applescript
-# a predicate — returns yes/no
+# a predicate: returns yes/no
 add lambda (n: number): {_n} > 0 to {positive-checks::*}
 
-# an effect — just does something
+# an effect: just does something
 run lambda (p: player): send "hi" with player
 
-# a value — both of these return a number
+# a value: both of these return a number
 set {_add} to lambda (a: number, b: number): return {_a} + {_b}
 set {_double} to lambda (n: number): {_n} * 2
 ```
@@ -72,7 +72,7 @@ For longer bodies, or when you want to be explicit, use the section form (the `l
 
 There are two ways to use a lambda after you have one.
 
-### `call` — when you want the value back
+### `call`: when you want the value back
 
 ```applescript
 set {_x} to call lambda {_double} with 5
@@ -104,7 +104,7 @@ set {_total} to call lambda {_sum} with 3, 4
 # {_total} is 7
 ```
 
-### `run` — when you don't care about the return value
+### `run`: when you don't care about the return value
 
 ```applescript
 run lambda {_greet} with player
@@ -131,7 +131,7 @@ The inner lambda remembers `{_n}` from the outer one. So `{_plus5}` is now a lam
 
 ## Capturing nearby variables
 
-More generally, a lambda keeps a **snapshot** of the local variables (`{_x}`) around it from the moment you wrote it. When the lambda runs later — even from a completely different trigger — it can still read them. (This is **new in 1.1.0**; it's also what makes the factory above work.)
+More generally, a lambda keeps a **snapshot** of the local variables (`{_x}`) around it from the moment you wrote it. When the lambda runs later, even from a completely different trigger, it can still read them. (This is **new in 1.1.0**, and it's also what makes the factory above work.)
 
 ```applescript
 set {_tax} to 0.2
@@ -205,14 +205,14 @@ command /testlambda:
         set {_result} to call lambda {_double} with 5
         send "Result: %{_result}%" to sender
 
-        # This line is a mistake — you can't lowercase a lambda.
+        # This line is a mistake: you can't lowercase a lambda.
         # With type hints on, Skript catches it as a parse error.
         set {_bad} to {_double} in lowercase
 ```
 
 Without `using type hints`, the bad line still loads (Skript treats the variable as "could be anything"); it just won't be caught early. Turning hints on is a nice way to catch slip-ups while you write.
 
-This is a Skript feature, not a skLambda setting — see Skript's own docs for the details. It's experimental, so it may change.
+This is a Skript feature, not a skLambda setting, so see Skript's own docs for the details. It's experimental, so it may change.
 
 ## Using lambdas from Java
 
@@ -224,7 +224,7 @@ If you're writing a Java plugin that talks to skLambda, you can turn a Skript la
 - `asConsumer()`
 - `asSupplier()`
 
-Pick the one that matches your lambda's shape — its argument count and whether it returns a value. Added in 1.1.0.
+Pick the one that matches your lambda's shape: its argument count and whether it returns a value. Added in 1.1.0.
 
 ## When are lambdas useful?
 

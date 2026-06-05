@@ -16,7 +16,7 @@ lambda: true
 listener: true
 ```
 
-(Filtering, counting, and finding a list use Skript core's own `where` / `number of` / `first element of` with a [predicate](Predicates) — they're not part of this toggle. See [List operations](List-operations#filter-count-and-find-with-a-predicate).)
+(Filtering, counting, and finding a list use Skript core's own `where` / `number of` / `first element of` with a [predicate](Predicates), so they're not part of this toggle. See [List operations](List-operations#filter-count-and-find-with-a-predicate).)
 
 If you turn both off, skLambda warns you in the console and does nothing.
 
@@ -28,7 +28,7 @@ update-notifications: true
 
 When on, skLambda checks Modrinth on startup for a newer release. If one exists, it logs a note to the console and tells op players on join (with a clickable download link). Set it to `false` to switch the check off.
 
-Since **1.1.1 is the final release**, this will never actually find a newer version — but the check still runs while it's enabled.
+Since **1.1.1 is the final release**, this will never actually find a newer version, but the check still runs while it's enabled.
 
 ## The listener leak detector
 
@@ -61,7 +61,7 @@ skLambda adds one command for admins.
 /sklambda listeners    # list every listener that is running right now
 ```
 
-`/sklambda listeners` shows, for each active listener, where it was made (script and line), the event it listens for, and how long it has been alive — handy for spotting one that should have stopped.
+`/sklambda listeners` shows, for each active listener, where it was made (script and line), the event it listens for, and how long it has been alive. That makes it easy to spot one that should have stopped.
 
 There's also a short alias: `/skl`.
 

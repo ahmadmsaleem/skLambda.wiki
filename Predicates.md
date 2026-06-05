@@ -10,7 +10,7 @@ set {is-op} to lambda (p: player): {_p} is op
 
 This lambda takes a player and returns whether that player is op.
 
-## `passes` — running the test
+## `passes`: running the test
 
 Use `passes for` to run a predicate and check its answer.
 
@@ -108,8 +108,8 @@ if none of {mod::*} passes for {_p}:   # not a single one passes
 
 If the list is empty:
 
-- `all of` and `any of` → **never** pass (there's nothing that passed).
-- `none of` → **always** passes (nothing passed, which is what it wants).
+- `all of` and `any of` -> **never** pass (there's nothing that passed).
+- `none of` -> **always** passes (nothing passed, which is what it wants).
 
 ## Predicates as listener filters
 
@@ -125,7 +125,7 @@ listen for block break where {is-stone} passes for event-block:
 
 ## Always and never
 
-skLambda comes with two ready-made predicates: `always()` and `never()`. They ignore whatever you give them — `always()` always passes, `never()` never does.
+skLambda comes with two ready-made predicates: `always()` and `never()`. They ignore whatever you give them: `always()` always passes, `never()` never does.
 
 ```applescript
 if always() passes for player:     # always true
@@ -143,7 +143,7 @@ if {_gate} passes for player:
     send "gate open" to player
 ```
 
-They also work as list filters — see [List operations](List-operations#filter-count-and-find-with-a-predicate).
+They also work as list filters. See [List operations](List-operations#filter-count-and-find-with-a-predicate).
 
 ## Notes
 

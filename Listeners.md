@@ -82,7 +82,7 @@ You can use `countdown:` and `triggers:` together. Whichever happens first wins.
 
 ## Scoping to an owner: `owner`
 
-`owner:` ties the listener to something — usually a player. When that owner leaves the server, the listener stops itself. No cleanup code needed.
+`owner:` ties the listener to something, usually a player. When that owner leaves the server, the listener stops itself. No cleanup code needed.
 
 ```applescript
 listen for block break:
@@ -93,7 +93,7 @@ listen for block break:
         send "you broke %event-block%" to {_p}
 ```
 
-An owner also lets you clean up one owner's listeners by hand with `unregister all listeners owned by {_p}` — see [Stopping many listeners at once](#stopping-many-listeners-at-once).
+An owner also lets you clean up one owner's listeners by hand with `unregister all listeners owned by {_p}`. See [Stopping many listeners at once](#stopping-many-listeners-at-once).
 
 ### More than just players
 
@@ -102,11 +102,11 @@ As of 1.1.0, an owner can also be an **entity**, a **chunk**, or a **world**, an
 | Owner | Stops itself when… |
 |---|---|
 | offline player (online players too) | the player disconnects |
-| entity | it leaves the loaded world — death, despawn, or its chunk unloading |
+| entity | it leaves the loaded world (death, despawn, or its chunk unloading) |
 | chunk | the chunk unloads |
 | world | the world unloads |
 
-Cleanup fires when the owner *goes away*, so a player who is already offline when you register won't trigger it on their own — the listener just runs until it ends some other way.
+Cleanup fires when the owner *goes away*, so a player who is already offline when you register won't trigger it on their own. The listener just runs until it ends some other way.
 
 ```applescript
 spawn a zombie at location of {_p}
@@ -163,15 +163,15 @@ Inside a listener you can write these sub-sections.
 | `on resume:` | When the listener is resumed. |
 | `on end:` | **Always**, however the listener stops. Runs after the others. |
 
-`on end:` is the one callback that runs no matter what — completion, timeout, cancel, unregister, or an owner leaving. It's the place for cleanup you want to happen exactly once, however things turn out.
+`on end:` is the one callback that runs no matter what: completion, timeout, cancel, unregister, or an owner leaving. It's the place for cleanup you want to happen exactly once, however things turn out.
 
-`on register:` is the opposite bookend (**new in 1.1.0**): it runs once, the instant the listener becomes active. For a listener you save and start later, it fires on `register` — not when you define it. Pairing `on register:` (setup) with `on end:` (teardown) keeps both halves of a listener's lifecycle in one place.
+`on register:` is the opposite bookend (**new in 1.1.0**): it runs once, the instant the listener becomes active. For a listener you save and start later, it fires on `register`, not when you define it. Pairing `on register:` (setup) with `on end:` (teardown) keeps both halves of a listener's lifecycle in one place.
 
 ```applescript
 set {watch::%{_p}%} to listener for block break where player is {_p}:
     triggers: 3
     on register:
-        send "watcher armed — break 3 blocks" to {_p}
+        send "watcher armed, break 3 blocks" to {_p}
     on trigger:
         send "%remaining triggers% to go" to {_p}
     on end:
@@ -213,7 +213,7 @@ You have a few extra tools that only work inside `on trigger:`.
 
 ### `cancel listener`
 
-Stop the listener right now. This does **not** fire `on completion:` or `on timeout:`, but `on end:` still runs (with `end reason` = `cancelled`). You can also write `unregister listener` — it means the same thing.
+Stop the listener right now. This does **not** fire `on completion:` or `on timeout:`, but `on end:` still runs (with `end reason` = `cancelled`). You can also write `unregister listener`, which means the same thing.
 
 Useful for "first to reach the goal wins":
 
@@ -268,9 +268,9 @@ set {chat_log} to listener for chat:
 register {chat_log}
 ```
 
-- `set {var} to listener for ...:` — define it. It does **not** start yet.
-- `register {var}` — start listening.
-- `unregister {var}` — stop listening.
+- `set {var} to listener for ...:` defines it. It does **not** start yet.
+- `register {var}` starts listening.
+- `unregister {var}` stops listening.
 
 If your script uses Skript's experimental `using type hints`, the saved variable is remembered as holding a listener, so Skript can warn you when you use it the wrong way. See [Type hints](Lambdas#type-hints).
 
@@ -286,20 +286,20 @@ unregister all listeners                    # stop EVERY active listener
 
 `unregister all listeners owned by ...` only touches listeners with a matching `owner:` (see [Scoping to an owner](#scoping-to-an-owner-owner)), so it's a safe way to clean up just one player's listeners.
 
-Be careful with `unregister all listeners`: it stops every listener on the **whole server**, from every script — not just yours. None of these fire `on completion` or `on timeout` — but each stopped listener's `on end:` still runs (with `end reason` = `unregistered`).
+Be careful with `unregister all listeners`: it stops every listener on the **whole server**, from every script, not just yours. None of these fire `on completion` or `on timeout`, but each stopped listener's `on end:` still runs (with `end reason` = `unregistered`).
 
 To see what's currently running, use the [`/sklambda listeners`](Configuration#the-sklambda-command) command.
 
 ## Listing the running listeners
 
-You can also pull the live listeners as a real list — to loop over, count, or feed to `unregister`.
+You can also pull the live listeners as a real list, to loop over, count, or feed to `unregister`.
 
 ```applescript
 all active listeners            # every listener running right now, server-wide
 listeners owned by {_p}         # only the ones whose owner: is {_p}
 ```
 
-`all active listeners` is the same set `/sklambda listeners` shows. `listeners owned by …` matches only listeners that declared a matching `owner:` — a `where player is {_p}` filter does **not** make a listener "owned by" that player.
+`all active listeners` is the same set `/sklambda listeners` shows. `listeners owned by …` matches only listeners that declared a matching `owner:`. A `where player is {_p}` filter does **not** make a listener "owned by" that player.
 
 ```applescript
 send "%size of all active listeners% listeners running" to player
@@ -336,10 +336,10 @@ set {sprint::%{_p}%} to listener for block break where player is {_p}:
     on trigger:
         send "nice (%remaining triggers% to go)" to {_p}
     on pause:                             # countdown freezes here
-        send action bar "PAUSED — %remaining countdown% on the clock" to {_p}
+        send action bar "PAUSED: %remaining countdown% on the clock" to {_p}
         send "sprint frozen for a break" to {_p}
     on resume:
-        send "back on — go!" to {_p}
+        send "back on, go!" to {_p}
     on completion:
         send "all 15 done!" to {_p}
     on timeout:
@@ -349,7 +349,7 @@ set {sprint::%{_p}%} to listener for block break where player is {_p}:
 register {sprint::%{_p}%}
 ```
 
-Because the countdown and any `every` timer are held while paused, a pause for a break doesn't burn into the time limit — and the live readout naturally stops updating until you resume.
+Because the countdown and any `every` timer are held while paused, a pause for a break doesn't burn into the time limit, and the live readout naturally stops updating until you resume.
 
 ## Changing a listener from the outside
 

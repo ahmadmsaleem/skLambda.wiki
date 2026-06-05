@@ -91,7 +91,7 @@ command /firstdiamond:
 What this shows:
 
 - `cancel listener` to stop early when a goal is met.
-- No `triggers:` is needed — the listener ends either by `cancel listener` or by timeout.
+- No `triggers:` is needed. The listener ends either by `cancel listener` or by timeout.
 
 ## 4. Guess the number
 
@@ -118,9 +118,9 @@ command /guess:
                     give 1 diamond to {_p}
                     cancel listener
                 else if {_n} < {target::%{_p}%}:
-                    send "higher — %remaining triggers% guesses left" to {_p}
+                    send "higher, %remaining triggers% guesses left" to {_p}
                 else:
-                    send "lower — %remaining triggers% guesses left" to {_p}
+                    send "lower, %remaining triggers% guesses left" to {_p}
             on completion:
                 send "out of guesses (number was %{target::%{_p}%}%)" to {_p}
             on timeout:
@@ -248,7 +248,7 @@ command /spawnwatchers:
         listen for chat:
             on trigger:
                 send "chat seen" to player
-        send "two watchers running — try /sklambda listeners" to player
+        send "two watchers running, try /sklambda listeners" to player
 
 command /undolast:
     trigger:
@@ -264,18 +264,18 @@ command /listenerpanic:
 What this shows:
 
 - `unregister the last created listener` to undo just the most recent one.
-- `unregister all listeners` to clear everything (server-wide — use with care).
+- `unregister all listeners` to clear everything (server-wide, so use with care).
 - `/sklambda listeners` to inspect what's still running. See [Configuration](Configuration).
 
 ## 10. Owner-scoped watchers
 
-Give each player their own watchers with `owner:`. They clean up on their own when the player leaves — or drop just one player's with `owned by`.
+Give each player their own watchers with `owner:`. They clean up on their own when the player leaves, or you can drop just one player's with `owned by`.
 
 ```applescript
 command /watchme:
     trigger:
         set {_p} to sender
-        send "watching your blocks & chat — these auto-clean when you leave." to {_p}
+        send "watching your blocks & chat, these auto-clean when you leave." to {_p}
         listen for block break:
             owner: {_p}                  # auto-unregisters when {_p} disconnects
             where:
@@ -323,11 +323,11 @@ command /session:
             on end:                          # runs no matter how it ended
                 delete {session::%{_p}%}     # single cleanup path
                 if end reason is completion:
-                    send "session ended — you won" to {_p}
+                    send "session ended: you won" to {_p}
                 else if end reason is timeout:
-                    send "session ended — timed out" to {_p}
+                    send "session ended: timed out" to {_p}
                 else:
-                    send "session ended — %end reason%" to {_p}
+                    send "session ended: %end reason%" to {_p}
         register {watch::%{_p}%}
 
 command /endsession:
@@ -369,7 +369,7 @@ What this shows:
 
 ## 13. List operations
 
-Map, reduce, and sort with a lambda; filter, count, and find with a predicate — let the addon (and Skript core) do the looping.
+Map, reduce, and sort with a lambda; filter, count, and find with a predicate. Let the addon (and Skript core) do the looping.
 
 ```applescript
 command /listops:
@@ -429,7 +429,7 @@ command /shieldbar:
             every 1 second:                    # live action-bar readout
                 send action bar "shield %remaining countdown% | %remaining triggers% hits left" to {_p}
             on completion:
-                send "shield shattered — took 5 hits" to {_p}
+                send "shield shattered, took 5 hits" to {_p}
             on timeout:
                 send "shield held for the full 30s" to {_p}
             on end:
@@ -439,7 +439,7 @@ command /shieldbar:
 What this shows:
 
 - `every 1 second:` for a live display that pauses and stops with the listener.
-- `cooldown:` to debounce rapid events — they don't fire `on trigger` and don't count toward `triggers`.
+- `cooldown:` to debounce rapid events, so they don't fire `on trigger` and don't count toward `triggers`.
 - `on end:` to clear the display however the listener stopped.
 
 ## 15. Freezable sprint with `on pause` / `on resume`
@@ -450,7 +450,7 @@ A timed mining sprint a staff member can freeze for a break. The countdown and t
 command /sprint:
     trigger:
         set {_p} to sender
-        send "mine 15 blocks in 60s — staff can /freeze you for a break." to {_p}
+        send "mine 15 blocks in 60s. staff can /freeze you for a break." to {_p}
         set {sprint::%{_p}%} to listener for block break where player is {_p}:
             countdown: 60 seconds
             triggers: 15
@@ -459,10 +459,10 @@ command /sprint:
             on trigger:
                 send "nice (%remaining triggers% to go)" to {_p}
             on pause:                             # countdown freezes here
-                send action bar "PAUSED — %remaining countdown% on the clock" to {_p}
+                send action bar "PAUSED: %remaining countdown% on the clock" to {_p}
                 send "sprint frozen for a break" to {_p}
             on resume:
-                send "back on — go!" to {_p}
+                send "back on, go!" to {_p}
             on completion:
                 send "all 15 done!" to {_p}
             on timeout:
@@ -487,18 +487,18 @@ What this shows:
 - The countdown and the `every` timer are held during a pause, so a break doesn't burn time.
 - `is running` vs `is paused` to make `/freeze` toggle.
 
-## 16. Owner types — entity, chunk, and world
+## 16. Owner types: entity, chunk, and world
 
 `owner:` works for more than players now. A listener auto-unregisters the moment its owner leaves: an entity dies or leaves the loaded world, or a chunk/world unloads. Each watcher's `on end:` fires with `end reason` = `unregistered`. (Players on disconnect are covered by [example 10](#10-owner-scoped-watchers).)
 
 ```applescript
-# entity owner: a watcher bound to a spawned zombie — it dies with the zombie
+# entity owner: a watcher bound to a spawned zombie, it dies with the zombie
 command /entityguard:
     trigger:
         set {_p} to sender
         spawn a zombie at location of {_p}
         set {_zombie} to last spawned entity
-        send "<yellow>spawned a zombie — hit it. the watcher auto-cleans when the zombie dies." to {_p}
+        send "<yellow>spawned a zombie, hit it. the watcher auto-cleans when the zombie dies." to {_p}
         listen for damage:
             owner: {_zombie}                 # auto-unregisters when the zombie leaves the world
             where:
@@ -507,10 +507,10 @@ command /entityguard:
                 wait 1 tick                     # ensure the damage applies before we check health
                 send "<aqua>your zombie took a hit (%health of {_zombie}% hp left)" to {_p}
             on end:
-                send "<gray>zombie gone (%end reason%) — watcher cleaned itself up" to {_p}
+                send "<gray>zombie gone (%end reason%), watcher cleaned itself up" to {_p}
 
 
-# chunk owner: a watcher bound to the chunk you're standing in — it unloads with the chunk
+# chunk owner: a watcher bound to the chunk you're standing in, it unloads with the chunk
 command /chunkwatch:
     trigger:
         set {_p} to sender
@@ -526,7 +526,7 @@ command /chunkwatch:
                 send "<gray>chunk watcher ended (%end reason%)" to {_p}
 
 
-# world owner: a watcher bound to a world — it stops if that world is unloaded
+# world owner: a watcher bound to a world, it stops if that world is unloaded
 command /worldwatch:
     trigger:
         set {_p} to sender
@@ -544,7 +544,7 @@ command /worldwatch:
 
 What this shows:
 
-- `owner:` accepting an entity, chunk, or world — not just a player.
+- `owner:` accepting an entity, chunk, or world, not just a player.
 - Auto-cleanup tied to the owner's lifecycle, with `on end:` reporting `end reason` = `unregistered`.
 
 ## 17. Recursive vein miner
@@ -605,7 +605,7 @@ What this shows:
 
 ## 18. Inline value lambdas
 
-One-liners can return a value now — with `return`, or just a bare expression.
+One-liners can return a value now, with `return`, or just a bare expression.
 
 ```applescript
 command /inlinevalue:
@@ -627,7 +627,7 @@ What this shows:
 - A one-line lambda returning a value, both with `return` and as a bare expression.
 - The result slotting straight into `mapped with`. See [Lambdas](Lambdas#inline-lambdas).
 
-## 19. Closures — capturing locals
+## 19. Closures: capturing locals
 
 A lambda closes over the local variables around it: a by-value snapshot is taken when it's created and stays readable inside the body when it's called later, even from another trigger. A parameter shadows a captured local of the same name.
 
@@ -636,7 +636,7 @@ command /closures:
     trigger:
         set {_p} to sender
 
-        # a lambda factory — each returned adder closes over its own {_step}
+        # a lambda factory: each returned adder closes over its own {_step}
         set {_make_adder} to lambda (step: number) -> object:
             set {_adder} to lambda (n: number) -> number:
                 return {_n} + {_step}            # {_step} captured from this factory call
@@ -646,7 +646,7 @@ command /closures:
         send "<green>add5(10) = %call lambda {_add5} with 10%" to {_p}          # 15
         send "<green>add100(10) = %call lambda {_add100} with 10%" to {_p}      # 110
 
-        # a parameter named like a captured local wins — this returns the PARAMETER, not any outer {_step}
+        # a parameter named like a captured local wins: this returns the PARAMETER, not any outer {_step}
         set {_shadow} to lambda (step: number) -> number:
             return {_step}
         send "<gray>param shadows capture: %call lambda {_shadow} with 42%" to {_p}   # 42
@@ -666,7 +666,7 @@ What this shows:
 - A parameter shadowing a captured local of the same name.
 - A captured local kept alive inside a global-stored lambda for later calls. See [Lambdas](Lambdas#capturing-nearby-variables).
 
-## 20. Combinators — `bound` and `negated`
+## 20. Combinators: `bound` and `negated`
 
 Pre-fill leading arguments with `%lambda% with %args% bound`, and flip a predicate with `negated %lambda%`. Both compose with everything else.
 
@@ -714,10 +714,10 @@ command /onregister:
         set {_p} to sender
         send "<yellow>arming a watcher with matched setup + teardown..." to {_p}
         set {reg_demo::%{_p}%} to listener for block break where player is {_p}:
-            owner: {_p}                  # makes it "yours" — shows up under `listeners owned by` and auto-cleans on quit
+            owner: {_p}                  # makes it "yours": shows up under `listeners owned by` and auto-cleans on quit
             triggers: 3
             on register:
-                send "<green>[setup] watcher armed — break 3 blocks" to {_p}
+                send "<green>[setup] watcher armed, break 3 blocks" to {_p}
             on trigger:
                 send "<aqua>%remaining triggers% blocks left" to {_p}
             on completion:
@@ -734,7 +734,7 @@ What this shows:
 
 ## 22. Listing and clearing listeners
 
-`all active listeners` and `listeners owned by %object%` are real lists you can loop, count, or feed to `unregister`. Note: "owned by" means the listener declared an `owner:` entry — a `where player is {_p}` filter does **not** make it yours. Run `/watchme` ([example 10](#10-owner-scoped-watchers)) or `/onregister` ([example 21](#21-paired-setup-and-teardown-with-on-register)) first, since both set `owner: {_p}`, to see your count climb.
+`all active listeners` and `listeners owned by %object%` are real lists you can loop, count, or feed to `unregister`. Note: "owned by" means the listener declared an `owner:` entry. A `where player is {_p}` filter does **not** make it yours. Run `/watchme` ([example 10](#10-owner-scoped-watchers)) or `/onregister` ([example 21](#21-paired-setup-and-teardown-with-on-register)) first, since both set `owner: {_p}`, to see your count climb.
 
 ```applescript
 command /listenerquery:
@@ -745,7 +745,7 @@ command /listenerquery:
         # cleanup via the query + a loop (equivalent to `unregister all listeners owned by {_p}`)
         loop listeners owned by {_p}:
             unregister loop-value
-        send "<gray>cleared yours — %size of listeners owned by {_p}% left" to {_p}
+        send "<gray>cleared yours, %size of listeners owned by {_p}% left" to {_p}
 ```
 
 What this shows:
@@ -753,7 +753,7 @@ What this shows:
 - `all active listeners` and `listeners owned by` as countable, loopable lists.
 - Bulk cleanup by looping the query and unregistering each. See [Listeners](Listeners#listing-the-running-listeners).
 
-## 23. Aggregates — `min`/`max by` and seeded reduce
+## 23. Aggregates: `min`/`max by` and seeded reduce
 
 `highest`/`lowest of … by` returns the **element** with the smallest/largest key, and `reduced with … from %seed%` runs for every element starting from a seed (safe on empty lists, and the seed may be a different type).
 
@@ -770,14 +770,14 @@ command /aggregates:
         clear {_empty::*}
         send "<green>empty from 0 = %{_empty::*} reduced with {_add} from 0%" to {_p}     # 0 (lambda never runs)
 
-        # min/max by a key lambda — returns the element with the smallest/largest key
+        # min/max by a key lambda: returns the element with the smallest/largest key
         set {_abs} to lambda (n: number) -> number:
             return abs({_n})
         set {_signed::*} to -7, 3, and -1
         send "<aqua>closest to zero: %lowest of {_signed::*} by {_abs}%" to {_p}     # -1
         send "<aqua>farthest from zero: %highest of {_signed::*} by {_abs}%" to {_p}   # -7
 
-        # players: top by level — hands back the player, not the number
+        # players: top by level, hands back the player, not the number
         set {_score} to lambda (pl: player) -> number:
             return {_pl}'s level
         send "<gold>top player by level: %highest of all players by {_score}%" to {_p}
@@ -786,5 +786,5 @@ command /aggregates:
 What this shows:
 
 - A seeded `reduced with … from` that's safe on an empty list and can change type.
-- `highest`/`lowest of … by` returning the winning element rather than its key. See [List operations](List-operations#highest-and-lowest--the-top-element-by-a-key).
+- `highest`/`lowest of … by` returning the winning element rather than its key. See [List operations](List-operations#highest-and-lowest-the-top-element-by-a-key).
 
