@@ -323,6 +323,15 @@ pause {shield}
 resume {shield}
 ```
 
+You can also pause or resume every listener tied to an [owner](#scoping-to-an-owner-owner) in one line:
+
+```applescript
+pause all listeners owned by {_p}     # freeze only {_p}'s listeners
+resume all listeners owned by {_p}    # unfreeze them again
+```
+
+This is the pause/resume counterpart to `unregister all listeners owned by` (see [Stopping many listeners at once](#stopping-many-listeners-at-once)): it only pauses them, rather than stopping them for good. Added in 1.2.0.
+
 ### `on pause:` and `on resume:`
 
 A listener can react to being paused or resumed with two callbacks. `on pause:` runs the moment it pauses; `on resume:` runs when it picks back up. Both are optional.
@@ -356,11 +365,24 @@ Because the countdown and any `every` timer are held while paused, a pause for a
 You can change a saved listener while it's running.
 
 ```applescript
-add 1 to {shield}'s triggers          # one more hit allowed
+add 1 to {shield}'s triggers           # one more hit allowed
 add 10 seconds to {shield}'s countdown # 10 more seconds
+add 1 second to {shield}'s cooldown    # widen the debounce gap
 set countdown of {shield} to 30 seconds
 set triggers of {shield} to 5
+set cooldown of {shield} to 0          # turn the cooldown off
 ```
+
+## Reading a listener's owner and cooldown
+
+You can read back the `owner:` and `cooldown:` you gave a listener.
+
+```applescript
+set {_gap} to cooldown of {shield}      # the cooldown:, or 0 if it has none
+set {_who} to owner of {shield}         # the owner:, or nothing if it has none
+```
+
+Both also read in the possessive form: `{shield}'s cooldown` and `{shield}'s owner`. `cooldown of` is settable too, with set / add / remove (shown above); setting it to zero switches the cooldown off. Added in 1.2.0.
 
 ## Checking a listener's state
 
@@ -374,6 +396,25 @@ if {shield} is paused:
 if {shield} is running:    # registered and not paused
     ...
 ```
+
+## Script options in entries
+
+Script `options:` (`{@name}`) now expand inside a `listen` section, so you can keep shared values in one place and reuse them across listeners.
+
+```applescript
+options:
+    grace: 30 seconds
+    debounce: 1 second
+
+# ...later, in a command or event:
+listen for damage where victim is {_p}:
+    countdown: {@grace}
+    cooldown: {@debounce}
+    on trigger:
+        cancel event
+```
+
+This works in the entry values such as `countdown:`, `cooldown:`, `every`, and the inline `where`. Before 1.2.0 these were left as raw text and failed to parse. Fixed in 1.2.0.
 
 ## What goes where: quick recap
 

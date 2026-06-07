@@ -2,16 +2,14 @@
 
 Welcome to the **skLambda** wiki.
 
-> **skLambda is no longer maintained.** 1.1.1 is the final release. No further updates, fixes, or support are planned. The source stays up for anyone who wants it, so fork away.
-
 **Requirements:** Paper 1.21.1+ · Skript 2.15+
 
 ## Documentation
 
-- **[Lambdas](Lambdas)**: make a lambda, call it, and pass it around. Includes inline lambdas and turning a function into a lambda.
-- **[Predicates](Predicates)**: use lambdas as yes/no tests with `passes`, and combine many of them.
-- **[List operations](List-operations)**: run a lambda across a whole list (map, reduce, sort, highest/lowest), plus filtering, counting, and finding with a predicate.
-- **[Listeners](Listeners)**: temporary event listeners with timers, counters, and callbacks.
+- **[Lambdas](Lambdas)**: make a lambda, call it, and pass it around. Includes inline lambdas, default parameter values, piping, and turning a function into a lambda.
+- **[Predicates](Predicates)**: use lambdas as yes/no tests with `passes`, and combine many of them with all/any/none or a counting quantifier.
+- **[List operations](List-operations)**: run a lambda across a whole list (map, reduce, scan, zip, sort, highest/lowest, paging), plus filtering, counting, and finding with a predicate.
+- **[Listeners](Listeners)**: temporary event listeners with timers, counters, owners, and callbacks.
 - **[Configuration](Configuration)**: the `config.yml` options and the `/sklambda` command.
 - **[Examples](Examples)**: full, ready-to-run scripts that mix everything together.
 

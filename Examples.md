@@ -788,3 +788,230 @@ What this shows:
 - A seeded `reduced with … from` that's safe on an empty list and can change type.
 - `highest`/`lowest of … by` returning the winning element rather than its key. See [List operations](List-operations#highest-and-lowest-the-top-element-by-a-key).
 
+## 24. Default parameter values
+
+A lambda parameter can carry a default. When the caller leaves that trailing argument off, the default fills in.
+
+```applescript
+command /defaults:
+    trigger:
+        set {_p} to sender
+        set {_advance} to lambda (value: number, step: number = 1) -> number:
+            return {_value} + {_step}
+        send "<aqua>advance(10)    = %call lambda {_advance} with 10%" to {_p}        # step defaults to 1 -> 11
+        send "<aqua>advance(10, 5) = %call lambda {_advance} with 10 and 5%" to {_p}  # 15
+```
+
+What this shows:
+
+- A parameter written `name: type = value`, filled when the caller skips it.
+- Only trailing arguments can be skipped. See [Lambdas](Lambdas#default-parameter-values).
+
+## 25. Running totals with `scanned`
+
+`scanned with` keeps every intermediate result of a reduce, not just the final one. Great for a running balance.
+
+```applescript
+command /runningtotal:
+    trigger:
+        set {_p} to sender
+        set {_add} to lambda (a: number, b: number) -> number:
+            return {_a} + {_b}
+        set {_deposits::*} to 100, 50, 25, and 200
+        set {_balance::*} to {_deposits::*} scanned with {_add}
+        send "<green>balance after each deposit: %{_balance::*}%" to {_p}   # 100, 150, 175, 375
+        # a seed becomes the opening balance and is emitted first
+        set {_balance::*} to {_deposits::*} scanned with {_add} from 1000
+        send "<green>from 1000: %{_balance::*}%" to {_p}                    # 1000, 1100, 1150, 1175, 1375
+```
+
+What this shows:
+
+- `scanned with` for cumulative totals.
+- A seed that opens the list and comes out first. See [List operations](List-operations#scan-every-running-result-of-a-reduce).
+
+## 26. Pairing two lists with `zipped`
+
+`zipped with … using` walks two lists side by side and combines each pair. It stops at the shorter list.
+
+```applescript
+command /pricetotal:
+    trigger:
+        set {_p} to sender
+        set {_mul} to lambda (qty: number, price: number) -> number:
+            return {_qty} * {_price}
+        set {_quantities::*} to 2, 1, and 5
+        set {_prices::*} to 10, 50, and 3
+        set {_lines::*} to {_quantities::*} zipped with {_prices::*} using {_mul}
+        send "<aqua>line totals: %{_lines::*}%" to {_p}   # 20, 50, 15
+```
+
+What this shows:
+
+- `zipped with … using` to combine two lists element by element. See [List operations](List-operations#zip-combine-two-lists-side-by-side).
+
+## 27. Threading a value with `pipe`
+
+`pipe %value% through %lambdas%` feeds a value through a chain of one-argument lambdas, left to right.
+
+```applescript
+command /pipeline:
+    trigger:
+        set {_p} to sender
+        set {_inc} to lambda (n: number) -> number:
+            return {_n} + 1
+        set {_double} to lambda (n: number) -> number:
+            return {_n} * 2
+        set {_square} to lambda (n: number) -> number:
+            return {_n} * {_n}
+        set {_out} to pipe 5 through {_inc}, {_double}, and {_square}
+        send "<green>5 -> inc -> double -> square = %{_out}%" to {_p}   # ((5+1)*2)^2 = 144
+```
+
+What this shows:
+
+- A chain of lambdas applied in order, each result feeding the next. See [Lambdas](Lambdas#chaining-lambdas-pipe).
+
+## 28. Paging a list with `page` and `window`
+
+`page N of … by S` gives non-overlapping chunks; `window N of … by S` slides one element at a time. `page count` tells you how many pages there are.
+
+```applescript
+command /pagelist:
+    trigger:
+        set {_p} to sender
+        set {_items::*} to "a", "b", "c", "d", "e", "f", and "g"
+        set {_per} to 3
+        send "<yellow>%size of {_items::*}% items, %page count of {_items::*} by {_per}% pages of %{_per}%:" to {_p}
+        loop (page count of {_items::*} by {_per}) times:
+            send "<aqua>page %loop-value%: %page loop-value of {_items::*} by {_per}%" to {_p}
+        send "<gray>2nd sliding window of 3: %window 2 of {_items::*} by 3%" to {_p}   # b, c, d
+```
+
+What this shows:
+
+- `page N of … by S` for a paged GUI, with `page count` to drive the loop.
+- `window N of … by S` for overlapping slices. See [List operations](List-operations#pages-and-windows-slicing-a-list).
+
+## 29. Counting quantifiers on a predicate list
+
+`at least N of`, `at most N of`, and `exactly N of … passes` check how many predicates in a list pass.
+
+```applescript
+command /access:
+    trigger:
+        set {_p} to sender
+        clear {_reqs::*}
+        add lambda (pl: player): {_pl} is op to {_reqs::*}
+        add lambda (pl: player): {_pl} has permission "group.vip" to {_reqs::*}
+        add lambda (pl: player): {_pl}'s level >= 10 to {_reqs::*}
+        if at least 2 of {_reqs::*} passes for {_p}:
+            send "<green>access granted — met 2+ of the 3 checks" to {_p}
+        else:
+            send "<red>need at least 2 of: op, vip, level 10+" to {_p}
+        if exactly 3 of {_reqs::*} passes for {_p}:
+            send "<gold>full clearance — all three" to {_p}
+        if at most 0 of {_reqs::*} passes for {_p}:
+            send "<gray>you meet none of them" to {_p}
+```
+
+What this shows:
+
+- `at least` / `at most` / `exactly N of … passes` next to the existing all/any/none forms. See [Predicates](Predicates#counting-quantifiers).
+
+## 30. Reading and changing a listener's cooldown
+
+`cooldown of %listener%` reads the `cooldown:` you set, and it's settable from outside with set / add / remove.
+
+```applescript
+command /minecooldown:
+    trigger:
+        set {_p} to sender
+        set {dig::%{_p}%} to listener for block break where player is {_p}:
+            cooldown: 2 seconds
+            on trigger:
+                send "<aqua>counted! (cooldown %cooldown of {dig::%{_p}%}%)" to {_p}
+        register {dig::%{_p}%}
+        send "<yellow>break blocks — at most one counts per %cooldown of {dig::%{_p}%}%." to {_p}
+
+command /slowdig:
+    trigger:
+        set {_p} to sender
+        if {dig::%{_p}%} is registered:
+            add 1 second to {dig::%{_p}%}'s cooldown
+            send "<gray>cooldown is now %cooldown of {dig::%{_p}%}%" to {_p}
+        else:
+            send "<red>run /minecooldown first" to {_p}
+```
+
+What this shows:
+
+- `cooldown of %listener%` read inside and outside the listener.
+- Widening the cooldown live with `add … to …'s cooldown`. See [Listeners](Listeners#reading-a-listeners-owner-and-cooldown).
+
+## 31. Owner expression and bulk pause/resume
+
+`owner of %listener%` reads back the owner, and `pause`/`resume all listeners owned by %object%` freezes or revives every listener scoped to that owner.
+
+```applescript
+command /guardon:
+    trigger:
+        set {_p} to sender
+        listen for block break:
+            owner: {_p}
+            where:
+                player is {_p}
+            on trigger:
+                send "<aqua>you broke %event-block%" to {_p}
+        listen for chat:
+            owner: {_p}
+            where:
+                player is {_p}
+            on trigger:
+                send "<aqua>you said: %message%" to {_p}
+        send "<green>two guards online, owned by %owner of the last created listener%." to {_p}
+
+command /guardpause:
+    trigger:
+        pause all listeners owned by sender   # freeze every listener scoped to you, one line
+        send "<yellow>your guards are paused" to sender
+
+command /guardresume:
+    trigger:
+        resume all listeners owned by sender
+        send "<green>your guards are back" to sender
+```
+
+What this shows:
+
+- `owner of %listener%` to read a listener's owner.
+- `pause` / `resume all listeners owned by` as the pause-counterpart to unregistering by owner. See [Listeners](Listeners#pausing-and-resuming).
+
+## 32. Script options inside listener entries
+
+Script `options:` now expand inside a `listen` section, so one value can drive `countdown:`, `cooldown:`, and the rest.
+
+```applescript
+options:
+    grace: 30 seconds
+    debounce: 1 second
+
+command /optdemo:
+    trigger:
+        set {_p} to sender
+        listen for damage where victim is {_p}:
+            countdown: {@grace}
+            cooldown: {@debounce}
+            triggers: 5
+            on trigger:
+                cancel event
+                send "<blue>blocked (%remaining countdown% left)" to {_p}
+            on timeout:
+                send "<green>survived the {@grace} grace period" to {_p}
+        send "<yellow>shield up for {@grace}, debounced to {@debounce}." to {_p}
+```
+
+What this shows:
+
+- `{@option}` values resolved inside `countdown:`, `cooldown:`, and other entries. See [Listeners](Listeners#script-options-in-entries).
+

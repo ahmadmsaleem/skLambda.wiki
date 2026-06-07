@@ -50,6 +50,41 @@ Two things this gives you:
 
 Added in 1.1.0.
 
+## Scan: every running result of a reduce
+
+`scanned with` is like [`reduced with`](#reduce-fold-a-list-to-one-value), but instead of only the final value it keeps **every** running result along the way. You get back a list, not a single value.
+
+```applescript
+set {_add} to lambda (a: number, b: number) -> number:
+    return {_a} + {_b}
+set {_running::*} to (3, 5, 2) scanned with {_add}
+# 3, then add(3, 5) = 8, then add(8, 2) = 10  ->  {_running::*} is 3, 8, 10
+```
+
+### Starting value: `scanned with … from`
+
+`%list% scanned with %lambda% from %start%` opens from a seed. The seed comes out **first**, then one result per element.
+
+```applescript
+set {_running::*} to (3, 5, 2) scanned with {_add} from 100
+# 100, add(100, 3) = 103, add(103, 5) = 108, add(108, 2) = 110  ->  100, 103, 108, 110
+```
+
+Handy for running balances and cumulative totals. Added in 1.2.0.
+
+## Zip: combine two lists side by side
+
+`zipped with … using` walks two lists in lockstep and combines each pair with a two-argument lambda. The first argument is the element from the left list, the second from the right.
+
+```applescript
+set {_add} to lambda (a: number, b: number) -> number:
+    return {_a} + {_b}
+set {_summed::*} to (1, 2, 3) zipped with (10, 20, 30) using {_add}
+# add(1, 10) = 11, add(2, 20) = 22, add(3, 30) = 33  ->  11, 22, 33
+```
+
+It stops at the **shorter** list, so pairing a three-element list with a five-element one gives three results. Added in 1.2.0.
+
 ## Sort: order by a key
 
 `sorted by` orders a list using a lambda that pulls a sort key out of each element. The lambda runs once per element and returns something comparable like a number or text. The list comes back ordered by those keys, lowest first.
@@ -77,6 +112,45 @@ set {_bottom} to lowest of all players by {_score}   # the lowest-level player
 You can write `max` for `highest` and `min` for `lowest`. Ties keep the first one found; an empty list gives nothing. This is cheaper than sorting the whole list when you only want the one extreme element.
 
 Added in 1.1.0.
+
+## Pages and windows: slicing a list
+
+These cut a list into pieces of a fixed size `S`, with no lambda needed. They're built for paging a list into a GUI.
+
+### `page N of … by S`
+
+`page N of %list% by S` splits the list into back-to-back chunks of `S` and hands you the **Nth** one (1-based). The last page can be shorter, and a page past the end is empty.
+
+```applescript
+set {_items::*} to "a", "b", "c", "d", "e", "f", and "g"
+set {_p1::*} to page 1 of {_items::*} by 3      # a, b, c
+set {_p2::*} to page 2 of {_items::*} by 3      # d, e, f
+set {_p3::*} to page 3 of {_items::*} by 3      # g
+```
+
+### `window N of … by S`
+
+`window N of %list% by S` is like a page, but it slides **one element at a time** instead of jumping a whole chunk. Window 1 is elements 1 to S, window 2 is elements 2 to S+1, and so on.
+
+```applescript
+set {_w1::*} to window 1 of {_items::*} by 3    # a, b, c
+set {_w2::*} to window 2 of {_items::*} by 3    # b, c, d
+```
+
+### How many: `page count` and `window count`
+
+`page count of %list% by S` is how many pages the list splits into, rounded **up** so a partial last page still counts. `window count of %list% by S` is `length - S + 1`. Loop over the count to fill a menu.
+
+```applescript
+set {_pages} to page count of {_items::*} by 3       # 3  (7 items -> 3, 3, 1)
+set {_windows} to window count of {_items::*} by 3   # 5  (7 - 3 + 1)
+
+loop (page count of {_items::*} by 3) times:
+    set {_page::*} to page loop-value of {_items::*} by 3
+    # ... build GUI page loop-value from {_page::*}
+```
+
+Added in 1.2.0.
 
 ## Filter, count, and find with a predicate
 
@@ -112,6 +186,8 @@ A predicate list works too: `[{_checks::*} passes for input]` keeps an element o
 |---|---|---|
 | `%list% mapped with %lambda%` | a new list, same size | 1-arg value lambda |
 | `%list% reduced with %lambda% [from %start%]` | one value | 2-arg lambda |
+| `%list% scanned with %lambda% [from %start%]` | a new list of running results | 2-arg lambda |
+| `%list% zipped with %list2% using %lambda%` | a new list, length of the shorter | 2-arg lambda |
 | `highest of %list% by %lambda%` (`max`) | one element | 1-arg key lambda |
 | `lowest of %list% by %lambda%` (`min`) | one element | 1-arg key lambda |
 | `%list% sorted by %lambda%` | the list, reordered | 1-arg key lambda |
@@ -123,5 +199,14 @@ For filtering, counting, and finding, use Skript's own list tools with a predica
 | keep matching elements | `%list% where [%predicate% passes for input]` |
 | how many match | `number of (%list% where [%predicate% passes for input])` |
 | the first match | `first element of (%list% where [%predicate% passes for input])` |
+
+Paging takes no lambda, just a chunk size:
+
+| Want | Expression |
+|---|---|
+| the Nth non-overlapping chunk | `page N of %list% by S` |
+| the Nth sliding window | `window N of %list% by S` |
+| how many pages | `page count of %list% by S` |
+| how many windows | `window count of %list% by S` |
 
 For full working examples, see [Examples](Examples).

@@ -104,12 +104,36 @@ if none of {mod::*} passes for {_p}:   # not a single one passes
 
 `{mod::*} passes` and `all of {mod::*} passes` mean exactly the same thing.
 
+### Counting quantifiers
+
+When "all", "any", and "none" aren't precise enough, name a number. These check **how many** predicates in the list pass.
+
+| Form | Passes when... |
+|---|---|
+| `at least N of` | **N or more** predicates pass |
+| `at most N of` | **N or fewer** pass |
+| `exactly N of` | **exactly N** pass |
+
+```applescript
+if at least 2 of {requirements::*} passes for {_p}:    # two or more hold
+    send "access granted" to {_p}
+
+if exactly 3 of {requirements::*} passes for {_p}:     # all three, no more, no less
+    send "full clearance" to {_p}
+
+if at most 0 of {requirements::*} passes for {_p}:     # not a single one
+    send "you meet none of them" to {_p}
+```
+
+They line up with the words above: `at least 1 of` is `any of`, and `at most 0 of` is `none of`. Added in 1.2.0.
+
 ### Empty lists
 
 If the list is empty:
 
 - `all of` and `any of` -> **never** pass (there's nothing that passed).
 - `none of` -> **always** passes (nothing passed, which is what it wants).
+- counting quantifiers compare against a count of zero, so `at most N of` and `exactly 0 of` pass, while `at least N of` (with N of 1 or more) does not.
 
 ## Predicates as listener filters
 

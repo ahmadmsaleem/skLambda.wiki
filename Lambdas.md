@@ -112,6 +112,22 @@ run lambda {_greet} with player
 
 `run` is for lambdas that just do something. It throws away any return value.
 
+## Default parameter values
+
+A parameter can carry a **default** with `= value`. When the caller leaves that argument off, the default fills in.
+
+```applescript
+set {_advance} to lambda (value: number, step: number = 1) -> number:
+    return {_value} + {_step}
+
+set {_a} to call lambda {_advance} with 10        # step defaults to 1  ->  11
+set {_b} to call lambda {_advance} with 10, 5     # 15
+```
+
+Only **trailing** arguments can be skipped. On a two-parameter lambda, `call ... with 10` fills the second parameter from its default; you can't supply the second while skipping the first.
+
+Added in 1.2.0.
+
 ## Lambdas that return lambdas
 
 A lambda can return another lambda. This lets you build small "factories".
@@ -168,6 +184,24 @@ set {_r} to call lambda {_answer}           # 42
 ```
 
 Added in 1.1.0. For flipping a predicate's result, see [`negated`](Predicates#flipping-a-predicate-negated).
+
+## Chaining lambdas: `pipe`
+
+`pipe %value% through %lambdas%` runs a value through a chain of one-argument lambdas, left to right. Each lambda's result is fed into the next.
+
+```applescript
+set {_inc} to lambda (n: number) -> number:
+    return {_n} + 1
+set {_double} to lambda (n: number) -> number:
+    return {_n} * 2
+
+set {_out} to pipe 5 through {_inc}, {_double}
+# inc(5) = 6, then double(6) = 12  ->  {_out} is 12
+```
+
+The lambdas come from a list, so you can build a chain up in a variable and reuse it. Anything in the list that isn't a lambda is skipped, so a stray non-lambda won't break the chain.
+
+Added in 1.2.0.
 
 ## Turning a function into a lambda
 
