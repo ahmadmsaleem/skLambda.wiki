@@ -1,5 +1,3 @@
----
-
 ### Download
 
 [![Download on Modrinth](https://raw.githubusercontent.com/intergrav/devins-badges/v3/assets/cozy/available/modrinth_vector.svg)](https://modrinth.com/plugin/sklambda)
