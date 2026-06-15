@@ -10,6 +10,7 @@ Welcome to the **skLambda** wiki.
 - **[Predicates](Predicates)**: use lambdas as yes/no tests with `passes`, and combine many of them with all/any/none or a counting quantifier.
 - **[List operations](List-operations)**: run a lambda across a whole list (map, reduce, scan, zip, sort, highest/lowest, paging), plus filtering, counting, and finding with a predicate.
 - **[Listeners](Listeners)**: temporary event listeners with timers, counters, owners, and callbacks.
+- **[Async](Async)**: run a lambda off the main thread with futures, suspend a trigger with `wait for` (a future or the next event) without freezing the server, and watch a value or condition with a polling watcher.
 - **[Configuration](Configuration)**: the `config.yml` options and the `/sklambda` command.
 - **[Examples](Examples)**: full, ready-to-run scripts that mix everything together.
 

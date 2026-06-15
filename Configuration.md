@@ -9,12 +9,14 @@ You can switch off a whole feature. A switched-off feature adds no syntax at all
 ```yaml
 # Lambdas: the `lambda` type, inline lambdas, default parameters, call/run, `passes`
 # (incl. at-least/at-most/exactly), `negated`, `bound`, `pipe`, the lambda list
-# operations (map/reduce/scan/zip/sort/min/max and page/window), and always()/never().
+# operations (map/reduce/scan/zip/sort/min/max and page/window), always()/never(),
+# and the futures (future of calling, a new future, result of, complete, the future
+# conditions) and `wait for` blocks.
 lambda: true
 
 # Listeners: the `listen` section, register/unregister/pause/resume (incl. by owner),
 # on register / on end, remaining triggers / remaining countdown, cooldown/owner access,
-# active-listener queries, and state checks.
+# active-listener queries, state checks, and the `watch` / `watch when` watchers.
 listener: true
 ```
 

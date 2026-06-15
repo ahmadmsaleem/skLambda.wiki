@@ -1,6 +1,6 @@
 # Examples
 
-Real, runnable examples that mix the features from [Lambdas](Lambdas), [Predicates](Predicates), [List operations](List-operations) and [Listeners](Listeners).
+Real, runnable examples that mix the features from [Lambdas](Lambdas), [Predicates](Predicates), [List operations](List-operations), [Listeners](Listeners) and [Async](Async).
 
 Each example is one command you can paste into a `.sk` file and try in-game.
 
@@ -1014,4 +1014,130 @@ command /optdemo:
 What this shows:
 
 - `{@option}` values resolved inside `countdown:`, `cooldown:`, and other entries. See [Listeners](Listeners#script-options-in-entries).
+
+## 33. Background work with futures
+
+Hash some text off the main thread, then read the result once it's ready, without freezing the server. The lambda body must be thread-safe: pure computation, no Bukkit API.
+
+```applescript
+command /hashit <text>:
+    trigger:
+        set {_p} to sender
+        set {_hash} to lambda (payload: string) -> string:
+            return {_payload} hashed with SHA-256        # pure compute, safe off-thread
+        send "<gray>hashing in the background..." to {_p}
+        set {_f} to future of calling lambda {_hash} with arg-1
+        wait for {_f} for at most 5 seconds:
+            send "<aqua>sha256 = %result of {_f}%" to {_p}
+            on timeout:
+                send "<red>hash took too long" to {_p}
+```
+
+What this shows:
+
+- `future of calling lambda … with …` runs a lambda on a background thread. See [Async](Async#starting-work-in-the-background-future-of-calling-lambda).
+- `wait for %future%:` suspends (not blocks) the trigger until it resolves, with `on timeout:` for the cap.
+- `result of %future%` reads the answer after the wait.
+
+## 34. Manual futures as promises, plus when-all
+
+`a new future` is a promise you resolve yourself with `complete`. The second half fires two background jobs and joins them into one `wait for all of`.
+
+```applescript
+command /promise:
+    trigger:
+        set {_p} to sender
+
+        # a promise you resolve yourself
+        set {_token} to a new future
+        if {_token} is pending:
+            send "<gray>token not ready yet" to {_p}
+        complete {_token} with "abc-123"
+        if {_token} is done:
+            send "<aqua>token = %result of {_token}%" to {_p}
+
+        # two background jobs, joined into one wait
+        set {_work} to lambda (n: number) -> number:
+            return {_n} * {_n}                       # pure compute, safe off-thread
+        set {_a} to future of calling lambda {_work} with 6
+        set {_b} to future of calling lambda {_work} with 9
+        wait for all of {_a} and {_b} within 10 seconds:
+            send "<aqua>both done: %result of {_a}% and %result of {_b}%" to {_p}
+            on timeout:
+                send "<red>a job stalled" to {_p}
+```
+
+What this shows:
+
+- `a new future` with `complete %future% with %object%` and the `is pending` / `is done` conditions. See [Async](Async#a-promise-you-resolve-yourself-a-new-future).
+- `wait for all of %futures%` joins several futures (when-all).
+
+## 35. Await the next event inline
+
+Pause a trigger until the player confirms in chat. The event's values (`message`) are in scope in the body; locals set in either branch carry forward.
+
+```applescript
+command /confirm:
+    trigger:
+        set {_p} to sender
+        send "<yellow>type 'yes' in chat within 15 seconds to confirm." to {_p}
+        wait for next chat where player is {_p} for at most 15 seconds:
+            if message is "yes":
+                set {_ok} to true
+            on timeout:
+                set {_ok} to false
+        if {_ok} is true:
+            send "<green>confirmed!" to {_p}
+        else:
+            send "<red>cancelled (no reply)." to {_p}
+```
+
+What this shows:
+
+- `wait for next <event> where <condition> [within …]:` pauses for an event with its values in scope. See [Async](Async#wait-for-the-next-event).
+- `on timeout:` and locals carrying past the block.
+
+## 36. Poll a value and react to changes
+
+`watch … every` re-reads an expression on a timer and runs `on change:` only when it differs, with `old value` and `new value` in scope. A watcher is a normal listener, so `/sklambda listeners` lists it.
+
+```applescript
+command /watchfood:
+    trigger:
+        set {_p} to sender
+        send "<gray>watching your food level for 2 minutes..." to {_p}
+        watch (food level of {_p}) every 1 second within 2 minutes:
+            on change:
+                send action bar "<gold>food: %old value% -> %new value%" to {_p}
+            on timeout:
+                send "<gray>stopped watching food" to {_p}
+            on end:
+                send action bar "" to {_p}
+```
+
+What this shows:
+
+- `watch %value% every %timespan% within %timespan%:` with built-in change detection. See [Async](Async#watch-a-value-watch--every).
+- `old value` / `new value`, plus `on timeout:` and `on end:` teardown.
+
+## 37. Edge-triggered condition watcher
+
+`watch when … every` polls a condition and fires only on the transitions: `on rising:` (false → true) and `on falling:` (true → false). It's "do X the moment Y first becomes true" without a poll loop.
+
+```applescript
+command /lowhealth:
+    trigger:
+        set {_p} to sender
+        send "<gray>alerting you whenever you drop below 6 hearts of health." to {_p}
+        watch when (health of {_p} < 6) every 1 second within 10 minutes:
+            on rising:
+                send "<red>low health!" to {_p}
+            on falling:
+                send "<green>back to safe health" to {_p}
+```
+
+What this shows:
+
+- `watch when <condition> every %timespan%:` is edge-triggered. See [Async](Async#watch-a-condition-watch-when--every).
+- `on rising:` and `on falling:` fire on the transition, not every poll.
 

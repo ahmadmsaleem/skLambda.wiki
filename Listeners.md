@@ -4,6 +4,8 @@ A **listener** is a temporary event listener. It only listens for a while, then 
 
 Normal Skript event blocks (`on damage:`, `on chat:`, etc.) listen forever and run for every player. A skLambda listener is the opposite: it belongs to **one situation** (one command run, one player, one fight), and it ends on its own.
 
+> A **watcher** (`watch … every`, added in 1.3.0) is also a listener and shares everything on this page: owners, pause/resume, `unregister`, state checks, and `/sklambda listeners`. It polls a value or condition instead of reacting to an event. See [Async](Async#watchers).
+
 ## The simplest listener
 
 ```applescript

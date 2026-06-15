@@ -269,3 +269,4 @@ Pick the one that matches your lambda's shape: its argument count and whether it
 For using a lambda as a yes/no test, see [Predicates](Predicates).
 For running a lambda across a whole list, see [List operations](List-operations).
 For event listeners, see [Listeners](Listeners).
+For running a lambda off the main thread, see [Async](Async#futures) (the lambda body must be pure, with no Bukkit API).
