@@ -145,6 +145,22 @@ set {_r} to call lambda {_plus5} with 10
 
 The inner lambda remembers `{_n}` from the outer one. So `{_plus5}` is now a lambda that always adds 5.
 
+## A lambda that calls itself
+
+A lambda has no name to call itself by, so to recurse it takes **itself as an argument** and runs it. Pass the lambda as its own first argument, then call that parameter inside the body.
+
+```applescript
+set {_fact} to lambda (self: object, n: number) -> number:
+    if {_n} <= 1:
+        return 1
+    return {_n} * (call lambda {_self} with {_self}, {_n} - 1)
+
+set {_r} to call lambda {_fact} with {_fact}, 5
+# {_r} is 120
+```
+
+The `self` parameter is the lambda itself; calling `{_self}` and handing it forward (`with {_self}, ...`) each time keeps the chain going. This self-passing pattern is the intended way to recurse. For a full real-world build, see the recursive vein miner in [Examples](Examples#17-recursive-vein-miner).
+
 ## Capturing nearby variables
 
 More generally, a lambda keeps a **snapshot** of the local variables (`{_x}`) around it from the moment you wrote it. When the lambda runs later, even from a completely different trigger, it can still read them. (This is **new in 1.1.0**, and it's also what makes the factory above work.)

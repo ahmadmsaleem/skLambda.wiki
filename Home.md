@@ -2,7 +2,7 @@
 
 Welcome to the **skLambda** wiki.
 
-**Requirements:** Paper 1.21.1+ · Skript 2.15+
+**Latest:** [1.3.0](https://github.com/ahmadmsaleem/skLambda/releases) · **Requirements:** Paper 1.21.1+ · Skript 2.15+
 
 ## Documentation
 

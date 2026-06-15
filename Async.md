@@ -4,6 +4,8 @@ skLambda 1.3.0 is about doing things **without freezing the server**. A lambda c
 
 The golden rule, up front: a lambda you run in the background must be **pure**. No Bukkit API. No blocks, entities, inventories, or players. Touching the server off the main thread will throw. Stick to plain computation (and I/O that has no Bukkit API), and read any values you need on the main thread before the work starts.
 
+When a background lambda breaks this rule, the future it belongs to **fails**: `%future% has failed` becomes true and `result of` stays `nothing`. So if a background job mysteriously "returns nothing", suspect a stray Bukkit call first and check `has failed` to confirm.
+
 ## Futures
 
 A **future** is a promise of a value that isn't ready yet. You start some work now, get a future back right away, and read the answer out of it later.
@@ -71,6 +73,8 @@ if {_f} has failed:
 
 A `wait for` block **suspends the trigger**, not the server. The server keeps ticking while the trigger sleeps; when the thing you waited for happens, the body runs. Locals you set inside the block (in either branch) carry on to the code after it.
 
+Wherever a `wait for` takes a time cap below, `within %timespan%`, `for at most %timespan%`, and `for up to %timespan%` all mean the same thing. This page uses `within`; the [Examples](Examples) often use `for at most`.
+
 ### Wait for a future
 
 `wait for %future% [within %timespan%]:` pauses until the future resolves, then runs the body, where `result of %future%` is ready to read.
@@ -135,6 +139,8 @@ watch (food level of player) every 1 second within 2 minutes:
 - `within %timespan%` gives the watcher a lifetime and unlocks `on timeout:`.
 - `on end:` runs whenever the watcher stops, for teardown, just like on any listener.
 - Add `owner: %owner%` so it stops itself when the owner goes away (see [Scoping to an owner](Listeners#scoping-to-an-owner-owner)).
+
+You can also watch a **lambda** instead of a bare expression: `watch %lambda% for %args% every %timespan%:` calls the lambda with those arguments on each poll and compares the result. It's the same change detection, handy when the value needs a computation you've already wrapped in a lambda.
 
 ### Watch a condition: `watch when … every`
 

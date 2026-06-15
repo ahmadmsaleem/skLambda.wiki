@@ -325,6 +325,8 @@ pause {shield}
 resume {shield}
 ```
 
+Other addons also define `pause`/`resume`. If one clashes, prefix `skLambda` to force skLambda's version: `skLambda pause {shield}`.
+
 You can also pause or resume every listener tied to an [owner](#scoping-to-an-owner-owner) in one line:
 
 ```applescript
