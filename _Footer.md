@@ -1,6 +1,6 @@
 ### Download
 
-[![Download on Modrinth](https://cdn.discordapp.com/attachments/1167056330482270269/1516146380169547806/modrinth_clean_2x.png?ex=6a3194d9&is=6a304359&hm=705de8b34ee96b92668cbba665cd2695d922c08efaa7a045105f1fb5e25fc380&)](https://modrinth.com/plugin/sklambda)
+[![Download on Modrinth](https://media.discordapp.net/attachments/1167056330482270269/1516146380169547806/modrinth_clean_2x.png?ex=6a703419&is=6a6ee299&hm=2a206871d2270441e6dda2b6eb20ee355519dc72cd2ca7426d888c566c3573f8&=&format=webp&quality=lossless&width=752&height=256)](https://modrinth.com/plugin/sklambda)
 
 ### Links
 
