@@ -1029,6 +1029,8 @@ command /hashit <text>:
         set {_f} to future of calling lambda {_hash} with arg-1
         wait for {_f} for at most 5 seconds:
             send "<aqua>sha256 = %result of {_f}%" to {_p}
+            on failure:
+                send "<red>hashing failed: %failure reason of {_f}%" to {_p}
             on timeout:
                 send "<red>hash took too long" to {_p}
 ```
@@ -1038,6 +1040,7 @@ What this shows:
 - `future of calling lambda … with …` runs a lambda on a background thread. See [Async](Async#starting-work-in-the-background-future-of-calling-lambda).
 - `wait for %future%:` suspends (not blocks) the trigger until it resolves, with `on timeout:` for the cap.
 - `result of %future%` reads the answer after the wait.
+- `on failure:` catches a background lambda that errored, and `failure reason of` says why. Both nest **inside** the `wait for` block. Added in 1.4.0.
 
 ## 34. Manual futures as promises, plus when-all
 
@@ -1063,6 +1066,8 @@ command /promise:
         set {_b} to future of calling lambda {_work} with 9
         wait for all of {_a} and {_b} within 10 seconds:
             send "<aqua>both done: %result of {_a}% and %result of {_b}%" to {_p}
+            on failure:
+                send "<red>a job failed" to {_p}
             on timeout:
                 send "<red>a job stalled" to {_p}
 ```
@@ -1070,7 +1075,7 @@ command /promise:
 What this shows:
 
 - `a new future` with `complete %future% with %object%` and the `is pending` / `is done` conditions. See [Async](Async#a-promise-you-resolve-yourself-a-new-future).
-- `wait for all of %futures%` joins several futures (when-all).
+- `wait for all of %futures%` joins several futures (when-all). Its `on failure:` fires on the **first** failure, without waiting for the rest.
 
 ## 35. Await the next event inline
 
@@ -1141,3 +1146,181 @@ What this shows:
 - `watch when <condition> every %timespan%:` is edge-triggered. See [Async](Async#watch-a-condition-watch-when--every).
 - `on rising:` and `on falling:` fire on the transition, not every poll.
 
+- `on rising:` fires only on a transition, so a condition already true when the watcher starts stays quiet until it goes false and back. Add `initial: false` (below) if you want it to fire straight away.
+
+## 38. Failing a future when the answer can't come
+
+A future doesn't only succeed. `fail` settles it as broken and wakes every waiting trigger into `on failure:`. This waits for a player to confirm, and fails the promise if they leave first.
+
+```applescript
+command /awaitconfirm:
+    trigger:
+        set {_p} to sender
+        set {_f} to a new future
+
+        listen for quit where event-player is {_p}:
+            owner: {_p}
+            triggers: 1
+            on trigger:
+                fail {_f} with "player disconnected"
+
+        send "<yellow>type anything in chat within 30 seconds to confirm." to {_p}
+        listen for chat where player is {_p}:
+            owner: {_p}
+            triggers: 1
+            on trigger:
+                complete {_f} with message
+
+        wait for {_f} for at most 30 seconds:
+            send "<green>confirmed: %result of {_f}%" to {_p}
+            on failure:
+                send "<red>could not confirm: %failure reason of {_f}%" to console
+            on timeout:
+                send "<yellow>you took too long." to {_p}
+```
+
+What this shows:
+
+- `fail %future% with %text%` breaks a promise; `reject` is the same. See [Async](Async#breaking-a-promise-fail).
+- `failure reason of %future%` explains why, and is `nothing` for a pending or successful future.
+- Whichever settles first wins: a later `fail` or `complete` on a settled future is ignored.
+- The failure goes to console, not to `{_p}`, because the player leaving *is* the failure.
+
+Added in 1.4.0.
+
+## 39. Chaining futures with `then`
+
+`then` builds a new future from an existing one, running a lambda on the result once it arrives. The source is untouched, and a failure skips straight past the chain.
+
+```applescript
+command /shorthash <text>:
+    trigger:
+        set {_p} to sender
+        set {_hash} to lambda (payload: string) -> string:
+            return {_payload} hashed with SHA-256
+        set {_shorten} to lambda (h: string) -> string:
+            return first 8 characters of {_h}
+
+        set {_full} to future of calling lambda {_hash} with arg-1
+        set {_short} to {_full} then {_shorten}
+
+        wait for {_short} for at most 10 seconds:
+            send "<aqua>short = %result of {_short}%" to {_p}
+            send "<gray>full is still there = %result of {_full}%" to {_p}
+            on failure:
+                send "<red>%failure reason of {_short}%" to {_p}
+```
+
+What this shows:
+
+- `%future% then %lambda%` returns a **new** future; the source stays readable on its own.
+- If the source fails, the chained future fails with the **same reason** and the lambda never runs.
+- The chained lambda runs on the same background pool, so it must be Bukkit-free too.
+- It is `then`, not `mapped with`: that spelling belongs to [list mapping](List-operations#map-transform-every-element).
+
+Added in 1.4.0.
+
+## 40. Already-finished futures for a cache
+
+When an answer is sometimes cached and sometimes needs work, hand back a future either way. The caller writes one code path.
+
+```applescript
+command /lookup <text>:
+    trigger:
+        set {_p} to sender
+        set {_slow} to lambda (key: string) -> string:
+            return "%{_key}% computed the slow way"
+
+        if {cache::%arg-1%} is set:
+            set {_f} to a completed future with {cache::%arg-1%}
+        else:
+            set {_f} to future of calling lambda {_slow} with arg-1
+
+        wait for {_f} for at most 5 seconds:
+            send "<aqua>%result of {_f}%" to {_p}
+            set {cache::%arg-1%} to result of {_f}
+            on failure:
+                set {_f2} to a failed future with "lookup failed"
+                send "<red>%failure reason of {_f2}%" to {_p}
+```
+
+What this shows:
+
+- `a completed future with %object%` is already resolved, so `wait for` returns on the spot.
+- `a failed future with %text%` is already broken, useful for an error path that still returns a future.
+- The caller `wait for`s the same way whether or not any background work happened.
+
+Added in 1.4.0.
+
+## 41. Take and drop while
+
+`taken while` and `dropped while` split a list at the first element that fails a predicate. Position matters, which is what separates them from a filter.
+
+```applescript
+command /streak:
+    trigger:
+        set {_p} to sender
+        set {_scores::*} to 5, 3, 1, -2, and 4
+        set {_positive} to lambda (n: number): {_n} > 0
+
+        send "<aqua>opening streak: %{_scores::*} taken while {_positive} passes%" to {_p}
+        send "<gray>from the first drop on: %{_scores::*} dropped while {_positive} passes%" to {_p}
+
+        # a filter keeps every match instead, wherever it sits
+        send "<gray>all positives: %{_scores::*} where [{_positive} passes for input]%" to {_p}
+```
+
+What this shows:
+
+- `taken while` stops at the first failure; the trailing `4` stays in `dropped while` even though it passes.
+- The two always partition the list.
+- Skript's `where` is the position-independent alternative. See [List operations](List-operations#take-and-drop-while-split-at-the-first-failure).
+
+Added in 1.4.0.
+
+## 42. Firing a watcher on the first poll
+
+A `watch when` watcher normally treats the first poll as its baseline, so something already true stays quiet. `initial:` declares the state to assume instead.
+
+```applescript
+command /hurtalert:
+    trigger:
+        set {_p} to sender
+        watch when (health of {_p} < 6) every 1 second within 10 minutes:
+            initial: false
+            on rising:
+                send "<red>low health!" to {_p}
+            on falling:
+                send "<green>back to safe health" to {_p}
+```
+
+What this shows:
+
+- `initial: false` assumes the condition started false, so a player who is **already** hurt is alerted on the first poll.
+- `initial: true` is the mirror image for `on falling:`.
+- Leave the entry off for the old baseline behaviour. See [Async](Async#firing-straight-away-initial).
+
+Added in 1.4.0.
+
+## 43. Finding leaks with `/sklambda futures`
+
+Listeners and futures both leak quietly. These expressions let you audit listeners from a script; `/sklambda futures` does the same for futures that never resolved.
+
+```applescript
+command /audit:
+    trigger:
+        set {_p} to sender
+        send "<gray>%amount of all active listeners% listeners active" to {_p}
+        loop all active listeners:
+            if age of loop-value > 10 minutes:
+                send "<yellow>stale: %script of loop-value%, alive %age of loop-value%" to {_p}
+                unregister loop-value
+```
+
+What this shows:
+
+- `script of`, `age of`, and `creation date of` a listener. See [Listeners](Listeners#where-a-listener-came-from).
+- `age of` counts from creation, not registration.
+- Run `/sklambda futures` for the future side: origin, how long it has been pending, and how many `wait for` blocks are suspended on it.
+
+Added in 1.4.0.

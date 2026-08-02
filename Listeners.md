@@ -312,6 +312,27 @@ loop listeners owned by {_p}:        # same effect as unregister all listeners o
 
 Added in 1.1.0.
 
+### Where a listener came from
+
+Three expressions tell you a listener's origin, so you can do the same leak hunting `/sklambda listeners` does, from a script:
+
+| Expression | Gives back |
+|---|---|
+| `script of %listener%` | the script file it was declared in, without the line number |
+| `creation date of %listener%` | when it was created |
+| `age of %listener%` | how long ago that was |
+
+```applescript
+loop all active listeners:
+    if age of loop-value > 10 minutes:
+        send "<yellow>stale listener from %script of loop-value%" to console
+        unregister loop-value
+```
+
+`age of` counts from **creation**, not registration. A listener you declared with `set {_x} to a listener on ...` and registered later already has an age before it starts listening. (`/sklambda listeners` prints time since registration instead, so the two can differ for a listener that sat unregistered.)
+
+Added in 1.4.0.
+
 ## Pausing and resuming
 
 You can pause a listener. While paused:

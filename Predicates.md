@@ -10,6 +10,8 @@ set {is-op} to lambda (p: player): {_p} is op
 
 This lambda takes a player and returns whether that player is op.
 
+> Storing a lambda in a **global** variable (`{is-op}`, as above) makes Skript log a "cannot be saved" warning on load: lambdas are live code, so they can't be written to disk and won't survive a restart. The warning is harmless, and the lambda works normally until the server stops. Use a global when several triggers share the predicate, and a local (`{_is-op}`) when only one does.
+
 ## `passes`: running the test
 
 Use `passes for` to run a predicate and check its answer.

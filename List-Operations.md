@@ -152,6 +152,30 @@ loop (page count of {_items::*} by 3) times:
 
 Added in 1.2.0.
 
+## Take and drop while: split at the first failure
+
+`taken while` and `dropped while` cut a list at the **first element that fails a predicate**. Unlike a filter, they depend on position, which is exactly why Skript's `where` can't express them: `where` tests every element independently, these stop at the first "no".
+
+```applescript
+set {_positive} to lambda (n: number): {_n} > 0
+
+set {_prefix::*} to (5, 3, 1, -2, 4) taken while {_positive} passes    # 5, 3, 1
+set {_rest::*} to (5, 3, 1, -2, 4) dropped while {_positive} passes    # -2, 4
+```
+
+Note the `4` at the end stays dropped even though it's positive: once the run is broken at `-2`, everything after it belongs to the remainder.
+
+The two always **partition** the list, so joining them back together rebuilds the original. The edges follow from that:
+
+| List | `taken while` | `dropped while` |
+|---|---|---|
+| first element already fails | empty | the whole list |
+| every element passes | the whole list | empty |
+
+A lambda that returns anything other than `true` counts as not passing, so it ends the run. To filter regardless of position, use Skript's `where` instead (below).
+
+Added in 1.4.0.
+
 ## Filter, count, and find with a predicate
 
 skLambda has no dedicated filter, count, or first expression, since Skript core already gives you all three. Pair a [predicate](Predicates) with Skript's built-in filter using the `input` keyword, which stands for the element being tested.
@@ -191,6 +215,8 @@ A predicate list works too: `[{_checks::*} passes for input]` keeps an element o
 | `highest of %list% by %lambda%` (`max`) | one element | 1-arg key lambda |
 | `lowest of %list% by %lambda%` (`min`) | one element | 1-arg key lambda |
 | `%list% sorted by %lambda%` | the list, reordered | 1-arg key lambda |
+| `%list% taken while %predicate% passes` | the leading run that passes | 1-arg predicate |
+| `%list% dropped while %predicate% passes` | everything from the first failure on | 1-arg predicate |
 
 For filtering, counting, and finding, use Skript's own list tools with a predicate (see above):
 

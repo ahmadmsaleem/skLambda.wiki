@@ -1,10 +1,12 @@
 # Async: futures, waiting, and watchers
 
-skLambda 1.3.0 is about doing things **without freezing the server**. A lambda can run off the main thread, a trigger can pause and wait for something to happen, and a watcher can poll a value or a condition for you so you never write the loop yourself.
+This page is about doing things **without freezing the server**. A lambda can run off the main thread, a trigger can pause and wait for something to happen, and a watcher can poll a value or a condition for you so you never write the loop yourself.
 
 The golden rule, up front: a lambda you run in the background must be **pure**. No Bukkit API. No blocks, entities, inventories, or players. Touching the server off the main thread will throw. Stick to plain computation (and I/O that has no Bukkit API), and read any values you need on the main thread before the work starts.
 
-When a background lambda breaks this rule, the future it belongs to **fails**: `%future% has failed` becomes true and `result of` stays `nothing`. So if a background job mysteriously "returns nothing", suspect a stray Bukkit call first and check `has failed` to confirm.
+When a background lambda breaks this rule, the future it belongs to **fails**: `%future% has failed` becomes true, `result of` stays `nothing`, and [`failure reason of`](#why-it-failed-failure-reason-of) tells you what went wrong. A [`wait for`](#wait-for-a-future) on it runs its `on failure:` block instead of the body.
+
+> **Changed in 1.4.0.** A background lambda that errors now **fails** its future. Before, it quietly resolved to nothing and was indistinguishable from a lambda that returned nothing. This is the one intentional behaviour break in 1.4.0.
 
 ## Futures
 
@@ -51,6 +53,81 @@ complete {_token} with "abc-123"
 
 `complete %future%` with no value resolves it with nothing. A future that is **already** resolved is left untouched, so a late second `complete` is harmless.
 
+### Breaking a promise: `fail`
+
+`fail %future% [with %text%]` is the other half of `complete`: it settles the future as **failed** and wakes every trigger waiting on it into its `on failure:` block. Use it when the answer can't be produced.
+
+```applescript
+set {_f} to a new future
+
+listen for quit where event-player is {_p}:
+    owner: {_p}
+    triggers: 1
+    on trigger:
+        fail {_f} with "player disconnected"
+```
+
+`reject %future%` is the same thing under another name. The same immutability rule applies as `complete`: a future that is **already settled** (resolved or failed) is left untouched, so the first outcome wins and a late `fail` is harmless.
+
+Leave off `with ...` and the reason defaults to `future failed`, so a failed future always has a reason to read.
+
+### Why it failed: `failure reason of`
+
+`failure reason of %future%` is the text explaining a failure. It's `nothing` for a future that is still pending or that resolved successfully, so it doubles as a failure test.
+
+```applescript
+if {_f} has failed:
+    send "<red>%failure reason of {_f}%" to console
+```
+
+- Failed with `fail ... with "reason"` → that reason.
+- Failed because a background lambda errored → the error text. Skript logs the real exception to the console itself, so the reason here is a short generic note pointing you there.
+
+`error of`, `failure of`, and `exception of` all work too.
+
+Added in 1.4.0.
+
+### Futures that are already finished
+
+Sometimes you know the answer immediately but the caller still expects a future. These two build one that's already settled:
+
+```applescript
+set {_hit} to a completed future with "from cache"     # already resolved
+set {_miss} to a failed future with "no such player"   # already failed
+```
+
+That's what makes a "sometimes cached, sometimes async" helper uniform: the caller always gets a future and can always `wait for` it, whether or not any work actually happened.
+
+```applescript
+set {_lookup} to lambda (p: player) -> object:
+    if {cache::%uuid of {_p}%} is set:
+        return a completed future with {cache::%uuid of {_p}%}
+    return future of calling lambda {_slow-lookup} with {_p}
+```
+
+`a resolved future` with no value is an already-done future carrying nothing. Added in 1.4.0.
+
+### Chaining futures: `then`
+
+`%future% then %lambda%` returns a **new** future that resolves with the lambda applied to the original's result. The source future is untouched and can still be awaited on its own.
+
+```applescript
+set {_hash} to lambda (text: string) -> string:
+    return {_text} hashed with SHA-256
+set {_shorten} to lambda (h: string) -> string:
+    return first 8 characters of {_h}
+
+set {_full} to future of calling lambda {_hash} with "payload"
+set {_short} to {_full} then {_shorten}
+```
+
+- If the source **fails**, the chained future fails with the **same reason** and the lambda never runs.
+- If the lambda itself errors, the chained future fails with that.
+- The lambda runs on the same background pool, so **the same purity rule applies**: no Bukkit API.
+- Chain as far as you like; each `then` adds a stage that runs once the previous one resolves.
+
+`chained with` is the same thing. Note it is **not** spelled `mapped with`: that form belongs to [list mapping](List-operations#map-transform-every-element). Added in 1.4.0.
+
 ### Checking a future's state
 
 `result of` alone can't tell "not done yet" apart from "done, but the value is nothing". These conditions can, and each has a negated form:
@@ -59,14 +136,14 @@ complete {_token} with "abc-123"
 |---|---|
 | `%future% is done` (also `resolved` / `completed`) | the future has finished |
 | `%future% is pending` | it hasn't finished yet |
-| `%future% has failed` | the background job threw |
+| `%future% has failed` | it was `fail`ed, or the background job errored |
 
 ```applescript
 if {_token} is pending:
     send "not ready yet" to player
 
 if {_f} has failed:
-    send "background job blew up" to player
+    send "background job blew up: %failure reason of {_f}%" to player
 ```
 
 ## Waiting
@@ -82,24 +159,46 @@ Wherever a `wait for` takes a time cap below, `within %timespan%`, `for at most 
 ```applescript
 wait for {_f} within 5 seconds:
     send "sha256 = %result of {_f}%" to player
+    on failure:
+        send "hashing failed: %failure reason of {_f}%" to player
     on timeout:
         send "hash took too long" to player
 ```
 
 - `within %timespan%` caps the wait. If the time runs out first, the optional `on timeout:` block runs instead of the main body.
 - Without `within`, it waits as long as it takes.
+- The optional `on failure:` block runs if the future fails. It needs no timeout.
+
+Both `on failure:` and `on timeout:` are **nested inside** the `wait for` block, level with the body, not dedented next to it. Locals set in whichever branch runs carry on past the block, the same as the main body.
+
+Leave `on failure:` off and a failure falls through to the main body, where `result of` reads as nothing. That's how it behaved before 1.4.0, so old scripts keep working.
+
+`on failure:` was added in 1.4.0.
 
 #### Joining several: `all of` / `any of`
 
 ```applescript
 wait for all of {_a} and {_b} within 10 seconds:    # when-all: every future resolved
     send "both done: %result of {_a}% and %result of {_b}%" to player
+    on failure:
+        send "one of them broke" to player
 
-wait for any of {_jobs::*}:                          # the first one to finish
+wait for any of {_jobs::*}:                          # the first one to succeed
     send "first result in" to player
+    on failure:
+        send "every job failed" to player
 ```
 
 `wait for all of` continues once **every** future has resolved; `wait for any of` continues as soon as the **first** one does.
+
+When failures are involved the two differ, and it's worth knowing which you want:
+
+| Form | Body runs when | `on failure:` runs when |
+|---|---|---|
+| `all of` | every future resolved | the **first** failure (it short-circuits, without waiting for the rest) |
+| `any of` | the **first** future to succeed | **every** future has failed |
+
+So `any of` ignores failures as long as something eventually succeeds.
 
 ### Wait for the next event
 
@@ -159,7 +258,24 @@ watch when (health of player < 6) every 1 second within 10 minutes:
         send "back to safe health" to player
 ```
 
-The state at the **first poll** is the baseline. A condition that is already true when the watcher starts won't fire `on rising:` until it goes false and then true again. This is the clean way to say "do X the first time Y becomes true" with no poll loop of your own.
+By default the state at the **first poll** is the baseline, so a condition that is already true when the watcher starts won't fire `on rising:` until it goes false and then true again. This is the clean way to say "do X the first time Y becomes true" with no poll loop of your own.
+
+#### Firing straight away: `initial:`
+
+That baseline rule is the usual reason a watcher "doesn't work": the thing you're watching was already true when you started watching. The `initial:` entry declares the state to **assume** before the first poll, so the first poll is already a comparison.
+
+```applescript
+watch when (health of player < 6) every 1 second:
+    initial: false
+    on rising:
+        send "low health!" to player      # fires immediately if already hurt
+```
+
+- `initial: false` → an already-true condition fires `on rising:` on the very first poll.
+- `initial: true` → the mirror image, for `on falling:`.
+- Leave the entry off and you get the baseline behaviour above, unchanged.
+
+Added in 1.4.0.
 
 ## Quick reference
 
@@ -167,13 +283,20 @@ The state at the **first poll** is the baseline. A condition that is already tru
 |---|---|
 | start a lambda in the background | `future of calling lambda %lambda% [with %objects%]` |
 | an empty promise to resolve yourself | `a new future` |
+| one that is already finished | `a completed future [with %object%]` / `a failed future [with %text%]` |
 | read a resolved value | `result of %future%` |
 | resolve a promise | `complete %future% [with %object%]` |
+| break a promise | `fail %future% [with %text%]` (also `reject`) |
+| why it broke | `failure reason of %future%` (also `error` / `failure` / `exception`) |
+| chain a lambda onto it | `%future% then %lambda%` (also `chained with`) |
 | is it finished / pending / broken | `%future% is done` / `is pending` / `has failed` |
 | wait for one future | `wait for %future% [within %timespan%]:` |
 | wait for several | `wait for all of %futures%:` / `wait for any of %futures%:` |
+| handle a failed wait | `on failure:` nested in the `wait for` block |
 | wait for an event | `wait for next <event> [where <cond>] [within %timespan%]:` |
 | poll a value for changes | `watch %value% every %timespan% [within %timespan%]:` + `on change:` |
 | poll a condition for edges | `watch when <cond> every %timespan% [within %timespan%]:` + `on rising:` / `on falling:` |
+| fire a watcher on the first poll | `initial: %boolean%` entry on `watch when` |
+| find futures that never resolved | `/sklambda futures` |
 
-For full working scripts, see [Examples](Examples). For the listener machinery a watcher inherits (owners, pause/resume, `/sklambda listeners`), see [Listeners](Listeners).
+For full working scripts, see [Examples](Examples). For the listener machinery a watcher inherits (owners, pause/resume, `/sklambda listeners`), see [Listeners](Listeners). For hunting futures that never settle, see [Configuration](Configuration#the-sklambda-command).
