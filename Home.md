@@ -4,6 +4,8 @@ Welcome to the **skLambda** wiki.
 
 **Latest:** [1.4.0](https://github.com/ahmadmsaleem/skLambda/releases) · **Requirements:** Paper 1.21.1+ · Skript 2.15+
 
+- **[New features](New-Features)**: everything added in the latest release, with links to the page that covers each one.
+
 ## Documentation
 
 - **[Lambdas](Lambdas)**: make a lambda, call it, and pass it around. Includes inline lambdas, default parameter values, piping, and turning a function into a lambda.

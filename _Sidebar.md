@@ -1,6 +1,7 @@
 ### skLambda
 
 - [Home](Home)
+- [New features](New-Features)
 
 **Guides**
 - [Lambdas](Lambdas)
