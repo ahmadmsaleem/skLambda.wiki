@@ -134,12 +134,14 @@ set {_short} to {_full} then {_shorten}
 
 | Condition | True when… |
 |---|---|
-| `%future% is done` (also `resolved` / `completed`) | the future has finished |
-| `%future% is pending` | it hasn't finished yet |
-| `%future% has failed` | it was `fail`ed, or the background job errored |
+| `future %future% is done` (also `resolved` / `completed`) | the future has finished |
+| `future %future% is pending` | it hasn't finished yet |
+| `future %future% has failed` | it was `fail`ed, or the background job errored |
+
+The leading `future` is optional (`future of %future%` works too), but **write it if you also run SkBee**. SkBee defines `%advancementprogress% is done` and claims that wording first, so a plain `if {_f} is done:` quietly becomes an advancement check and answers nonsense. `{_f} is resolved` and `{_f} is completed` were never in conflict, so those are the shortest safe way to ask. Added in 1.5.0.
 
 ```applescript
-if {_token} is pending:
+if future {_token} is pending:
     send "not ready yet" to player
 
 if {_f} has failed:
@@ -289,7 +291,7 @@ Added in 1.4.0.
 | break a promise | `fail %future% [with %text%]` (also `reject`) |
 | why it broke | `failure reason of %future%` (also `error` / `failure` / `exception`) |
 | chain a lambda onto it | `%future% then %lambda%` (also `chained with`) |
-| is it finished / pending / broken | `%future% is done` / `is pending` / `has failed` |
+| is it finished / pending / broken | `future %future% is done` / `is pending` / `has failed` |
 | wait for one future | `wait for %future% [within %timespan%]:` |
 | wait for several | `wait for all of %futures%:` / `wait for any of %futures%:` |
 | handle a failed wait | `on failure:` nested in the `wait for` block |

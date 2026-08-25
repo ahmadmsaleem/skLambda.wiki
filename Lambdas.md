@@ -110,7 +110,22 @@ set {_total} to call lambda {_sum} with 3, 4
 run lambda {_greet} with player
 ```
 
-`run` is for lambdas that just do something. It throws away any return value.
+`run` is for lambdas that just do something. It throws away any return value. Since 1.5.0 `call lambda {_x}` and `invoke lambda {_x}` also work on their own line, if that reads better to you.
+
+### Lambdas that return a list
+
+A lambda body can `return` a list. `call lambda` gives you the first value, as it always has; the plural spelling gives you all of them.
+
+```applescript
+set {_top3} to lambda -> object:
+    set {_best::*} to "gold", "silver", "bronze"
+    return {_best::*}
+
+set {_first} to call lambda {_top3}                 # gold
+set {_all::*} to results of calling lambda {_top3}  # gold, silver, bronze
+```
+
+Added in 1.5.0. Before, a list return failed with a confusing parse error and then handed back nothing.
 
 ## Default parameter values
 
@@ -125,6 +140,10 @@ set {_b} to call lambda {_advance} with 10, 5     # 15
 ```
 
 Only **trailing** arguments can be skipped. On a two-parameter lambda, `call ... with 10` fills the second parameter from its default; you can't supply the second while skipping the first.
+
+A parameter with **no** default is required. Since 1.5.0, calling a lambda without one gives you nothing back rather than running the body anyway, so handing a two-argument lambda to something that supplies one (`(1, 2) mapped with {_two-arg}`) reads as nothing instead of a plausible-looking wrong number.
+
+A default can be any expression, brackets, commas and quotes included: `= (1 + 2)`, `= max(1, 9)` and `= "x, y"` all work. Before 1.5.0 those broke the signature parser.
 
 Added in 1.2.0.
 
@@ -266,15 +285,49 @@ This is a Skript feature, not a skLambda setting, so see Skript's own docs for t
 
 ## Using lambdas from Java
 
-If you're writing a Java plugin that talks to skLambda, you can turn a Skript lambda straight into a normal Java functional interface and call it like any other Java function:
+Since 1.5.0 a lambda simply **is** the common Java functional interfaces, so anything that wants one will take it as-is:
 
-- `asPredicate()`
-- `asFunction()`
-- `asBiFunction()`
-- `asConsumer()`
-- `asSupplier()`
+`Consumer`, `BiConsumer`, `Function`, `Predicate`, `Supplier`, `Runnable`, `Comparator`.
 
-Pick the one that matches your lambda's shape: its argument count and whether it returns a value. Added in 1.1.0.
+Which shape applies is decided by whatever is calling it, so the same lambda can be a consumer in one place and a predicate in the next. That makes it useful from a script too, through [skript-reflect](#working-with-skript-reflect):
+
+```applescript
+set {_stack} to (1 of writable book).getRandom()
+set {_addPage} to lambda (meta: object):
+    {_meta}.addPage("written by a lambda")
+{_stack}.editMeta({_addPage})       # editMeta wants a Consumer
+```
+
+`{_list}.removeIf({_predicate})`, `{_list}.sort({_comparator})` and `{_optional}.map({_function})` all work the same way, with no adapter call and no wrapper section.
+
+If you're writing a Java plugin, `asPredicate()`, `asFunction()`, `asBiFunction()`, `asConsumer()` and `asSupplier()` are also real methods on the lambda, for when you want a specific shape spelled out. Added in 1.1.0.
+
+## Working with skript-reflect
+
+Anywhere skLambda takes a lambda, it also takes a skript-reflect **section** or a **function reference**. There is nothing to convert.
+
+```applescript
+create new section with arguments variables {_n} stored in {_double}:
+    return {_n} * 2
+
+set {_doubled::*} to (1, 2, 3) mapped with {_double}      # 2, 4, 6
+set {_f} to future of calling lambda {_double} with 21    # runs it off the main thread
+```
+
+A section takes its arguments through its own `with arguments variables` list, and whatever it `return`s is what comes back.
+
+A function reference works too, and one written with arguments keeps them bound as the leading ones, exactly like [`with ... bound`](#pre-filling-arguments-bound):
+
+```applescript
+function add(a: number, b: number) :: number:
+    return {_a} + {_b}
+
+set {_add5} to the function "add" called with 5
+set {_x} to call lambda {_add5} with 10                   # 15
+set {_sum} to (1, 2, 3) reduced with (the function "add") # 6
+```
+
+Added in 1.5.0. None of this loads when skript-reflect isn't installed.
 
 ## When are lambdas useful?
 

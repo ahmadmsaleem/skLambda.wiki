@@ -1056,7 +1056,7 @@ command /promise:
         if {_token} is pending:
             send "<gray>token not ready yet" to {_p}
         complete {_token} with "abc-123"
-        if {_token} is done:
+        if future {_token} is done:
             send "<aqua>token = %result of {_token}%" to {_p}
 
         # two background jobs, joined into one wait

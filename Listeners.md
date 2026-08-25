@@ -99,7 +99,7 @@ An owner also lets you clean up one owner's listeners by hand with `unregister a
 
 ### More than just players
 
-As of 1.1.0, an owner can also be an **entity**, a **chunk**, or a **world**, and the listener cleans itself up automatically when that owner goes away:
+As of 1.1.0, an owner can also be an **entity**, a **chunk**, or a **world**, and as of 1.5.0 an **inventory**. The listener cleans itself up automatically when that owner goes away:
 
 | Owner | Stops itself when… |
 |---|---|
@@ -107,6 +107,7 @@ As of 1.1.0, an owner can also be an **entity**, a **chunk**, or a **world**, an
 | entity | it leaves the loaded world (death, despawn, or its chunk unloading) |
 | chunk | the chunk unloads |
 | world | the world unloads |
+| inventory | the last viewer closes that menu |
 
 Cleanup fires when the owner *goes away*, so a player who is already offline when you register won't trigger it on their own. The listener just runs until it ends some other way.
 
@@ -318,7 +319,7 @@ Three expressions tell you a listener's origin, so you can do the same leak hunt
 
 | Expression | Gives back |
 |---|---|
-| `script of %listener%` | the script file it was declared in, without the line number |
+| `script of %listener%` | the script it was declared in, spelled the way Skript's own `script` spells it |
 | `creation date of %listener%` | when it was created |
 | `age of %listener%` | how long ago that was |
 
@@ -449,7 +450,7 @@ listen for <event> [where <one condition>]:
         <more conditions>
     countdown: <timestamp>
     triggers: <number>
-    owner: <offline player, entity, chunk, world>
+    owner: <offline player, entity, chunk, world, inventory>
     cooldown: <timestamp>
     every <timestamp>:
         ...

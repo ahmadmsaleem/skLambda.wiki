@@ -34,6 +34,8 @@ set {_total} to (3, 5, 2) reduced with {_add}
 
 A one-element list reduces to that element (the lambda never runs). An empty list reduces to nothing. You can also write `reduced using`.
 
+If the lambda returns nothing for a step, that step is skipped and the running result carries on unchanged. Before 1.5.0 the nothing was carried forward as the accumulator, which silently reset the fold partway through. `scanned with` behaves the same way.
+
 ### Starting value: `reduced with … from`
 
 `%list% reduced with %lambda% from %start%` sets what the running result begins at. Now the lambda runs once for **every** element, so the first call combines the start value with element 1.
@@ -96,7 +98,9 @@ set {_ranked::*} to all players sorted by {_score}
 # players ordered by level, lowest first
 ```
 
-Elements whose keys can't be compared keep their original order (the sort is stable).
+The sort is stable: elements with equal keys keep their original relative order.
+
+**Changed in 1.5.0.** Elements whose lambda returns nothing now sink to the end, and keys of different kinds are grouped by kind. Before, one missing or odd key was enough to make the sort a no-op on the whole list, and sorting by a text key never ordered anything at all.
 
 ## Highest and lowest: the top element by a key
 
