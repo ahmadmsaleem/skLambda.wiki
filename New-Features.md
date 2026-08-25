@@ -14,9 +14,9 @@ Two effects that only exist when skript-gui is installed. A menu slot used to ne
 
 | Feature | Syntax | Read more |
 |---|---|---|
-| One slot, handled by a lambda | `format gui slot[s] %objects% of %gui% with %itemtype% [handled by %lambda%]` | [Menus](Menus) |
-| Clear slots again | `unformat gui slot[s] %objects% of %gui%` | [Menus](Menus) |
-| A whole data-driven menu | `fill gui %gui% from %objects% rendered with %lambda% [handled by %lambda%] [starting at slot %number%]` | [Menus](Menus) |
+| One slot, handled by a lambda | `format gui slot[s] %objects% of %gui% with %itemtype% [handled by %lambda%]` |  |
+| Clear slots again | `unformat gui slot[s] %objects% of %gui%` |  |
+| A whole data-driven menu | `fill gui %gui% from %objects% rendered with %lambda% [handled by %lambda%] [starting at slot %number%]` |  |
 | A menu that cleans up after itself | `owner: %inventory%` on a listener or watcher | [Listeners](Listeners#scoping-to-an-owner-owner) |
 
 The click handler is called with the player who clicked, the slot index, and the item that was clicked. A shorter lambda simply ignores the ones it does not declare. For `fill`, the renderer gets each element and returns the item to show, and the handler gets the element, the player and the slot, so one shared handler covers the whole menu. Pair it with `page %number% of %objects% by %number%` and a long list pages itself across menus.
